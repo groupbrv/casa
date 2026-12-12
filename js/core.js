@@ -109,8 +109,9 @@ function traduz(e) {
   if (/ux_lanc_import/.test(m)) return new Error('Essa linha já foi importada antes.');
   if (/ux_cadastros_nome/.test(m)) return new Error('Já existe um cadastro com esse nome.');
   if (/row-level security|permission denied/i.test(m)) return new Error('Você não tem permissão para esta ação.');
-  if (/Failed to fetch|NetworkError|network/i.test(m)) return new Error('Sem conexão com o servidor. Verifique a internet e tente de novo.');
+  if (/Failed to fetch|NetworkError|network|Load failed/i.test(m)) return new Error('O servidor do BRV360 não respondeu. Verifique a internet; se ela estiver ok, o servidor pode estar fora do ar.');
   if (/Invalid login credentials/i.test(m)) return new Error('E-mail ou senha incorretos.');
+  if (/rate limit|over_email_send_rate_limit|For security purposes/i.test(m)) return new Error('Muitos pedidos de e-mail em pouco tempo. Aguarde alguns minutos e tente de novo.');
   if (/Email not confirmed/i.test(m)) return new Error('Confirme o seu e-mail pelo link que enviamos antes de entrar.');
   if (/Password should be/i.test(m)) return new Error('A senha precisa ter pelo menos 8 caracteres.');
   if (/check constraint/i.test(m)) return new Error('Algum campo tem um valor inválido. Confira os dados.');
@@ -312,7 +313,9 @@ function colunas(dados, series, { rotulo = true } = {}) {
 }
 
 /* ===================== Acesso ===================== */
+const MSG_SERVIDOR_FORA = 'O servidor do BRV360 não está respondendo agora. Entrar e recuperar a senha só voltam a funcionar quando ele voltar.';
 function telaAcesso(modo, msg) {
+  if (!msg && S.servidorFora && (modo === 'entrar' || modo === 'esqueci')) msg = MSG_SERVIDOR_FORA;
   $('#app').hidden = true; const a = $('#auth'); a.hidden = false;
   const logo = '<div class="logo"><svg viewBox="0 0 24 24">' + ICON.casa + '</svg></div>';
   const forms = {
@@ -437,11 +440,26 @@ async function boot() {
   if (!window.CASA_CONFIG || !window.supabase) { document.body.innerHTML = '<p style="padding:24px">Erro ao carregar o sistema. Recarregue a página.</p>'; return; }
   S.sb = window.supabase.createClient(CASA_CONFIG.url, CASA_CONFIG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   S.ui.mes = mesKey(S.hoje);
+  // Link do e-mail vencido, já usado ou inválido: o Supabase volta com #error=...; mostra o motivo em vez de um login mudo.
+  const hp = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (hp.get('error') || hp.get('error_code')) {
+    const cod = hp.get('error_code') || '';
+    history.replaceState(null, '', location.pathname);
+    const msg = /otp_expired/.test(cod) ? 'O link do e-mail venceu ou já foi usado. Peça um link novo abaixo (use sempre o e-mail mais recente).'
+      : 'O link do e-mail não é válido (' + (hp.get('error_description') || cod || 'erro').replace(/\+/g, ' ') + '). Peça um link novo abaixo.';
+    var avisoLink = msg;
+  }
+  // Servidor do banco fora do ar: avisa na tela de login (sem isso, entrar e recuperar a senha falham sem explicação).
+  fetch(CASA_CONFIG.url + '/auth/v1/health', { headers: { apikey: CASA_CONFIG.anonKey } })
+    .then((r) => { if (!r.ok) throw new Error(); })
+    .then(() => { S.servidorFora = false; })
+    .catch(() => { S.servidorFora = true; const e = document.getElementById('aErr'); if (e && !e.textContent) e.textContent = MSG_SERVIDOR_FORA; });
   let recuperando = /type=recovery/.test(location.hash);
   window.__recOk = () => { recuperando = false; };
   S.sb.auth.onAuthStateChange((ev, session) => {
     S.session = session;
     if (ev === 'PASSWORD_RECOVERY') { recuperando = true; return setTimeout(() => telaAcesso('novasenha'), 0); }
+    if (!session && avisoLink) { const m = avisoLink; avisoLink = null; S.perfil = null; return setTimeout(() => telaAcesso('esqueci', m), 0); }
     if (ev === 'SIGNED_OUT' || !session) { S.perfil = null; return telaAcesso('entrar'); }
     if (recuperando) return setTimeout(() => telaAcesso('novasenha'), 0);
     if (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') { if (!S.perfil) setTimeout(iniciarApp, 0); }
