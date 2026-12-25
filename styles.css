@@ -366,3 +366,15 @@ label.chip{cursor:pointer}
 .fat-obs{margin-top:8px;font-size:12px;color:var(--muted);border-top:1px solid var(--line-2);padding-top:6px;white-space:pre-wrap}
 @media (max-width:1100px){.fat-grid.g4,.fat-grid.g6{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){.fat-grid.g2,.fat-grid.g4{grid-template-columns:1fr}.fat-grid.g6{grid-template-columns:repeat(2,1fr)}.fat-grid.g6 .fat-meta{font-size:16px}.fat-grid.g6 .fat-card{padding:12px}}
+
+/* vendas e resultado */
+.infoi{color:var(--muted);font-weight:500;cursor:help;font-size:12px}
+.alertas{display:flex;flex-direction:column;gap:8px}
+.al{border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:1.45;border-left:4px solid}
+.al b{margin-right:4px}
+.al-crit{background:var(--crit-soft);border-color:var(--crit)}.al-warn{background:var(--warn-soft);border-color:var(--warn)}
+.al-info{background:var(--info-soft);border-color:var(--info)}.al-good{background:var(--good-soft);border-color:var(--good)}
+.mesnav button:disabled{opacity:.35;cursor:default}
+.card .big{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.vd-chart{overflow:hidden}
+.vd-chart .col:nth-last-child(-n+4) .tip{left:auto;right:0;transform:none}

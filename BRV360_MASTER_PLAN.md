@@ -43,6 +43,6 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - `db/testes_seguranca.sql` simula anon, usuário sem perfil, editor restrito e leitor; tudo é desfeito ao final.
 
 ## Pendências conhecidas
-- Ficha do Antonio Joabe no Wilma preenchida com dados de outra pessoa.
+- Uma ficha cadastral no Wilma está preenchida com dados de outra pessoa (corrigir antes de migrar as fichas).
 - Tabelas de INSS/IRRF 2026 fixas no código do Wilma: revisar todo ano quando migrar.
 - Realizado das metas de faturamento aparece como "aguardando vendas" até a sincronização existir.

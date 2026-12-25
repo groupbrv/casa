@@ -36,6 +36,8 @@ const ICON = {
   metas: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   cad: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
   rel: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  vendas: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
+  equipe: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>',
   alvo: '<path d="M4 20h16"/><path d="M6 16l4-5 3 3 5-7"/><path d="M15 7h3v3"/>',
   cfg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -165,7 +167,7 @@ function trocarEspaco(id) {
   if (id !== 'todos') S.ultimaEsp = id;
   S.ui.contas = { status: '', q: '' }; S.ui.apagar = {}; S.ui.dash = {}; S.ui.pagas.categoria = S.ui.pagas.responsavel = S.ui.pagas.centro = '';
   aplicarEspaco();
-  if (id === 'todos' && !['painel', 'faturamento', 'relatorios', 'config'].includes(rota().pg)) { location.hash = '#/painel'; return; }
+  if (id === 'todos' && !ROTAS_GERAIS.includes(rota().pg)) { location.hash = '#/painel'; return; }
   render(); scrollTo(0, 0);
 }
 
@@ -370,10 +372,15 @@ async function iniciarApp() {
 }
 
 /* ===================== Layout e rotas ===================== */
+// [rota, nome, ícone, seção que começa neste item]
 const NAV = [
-  ['painel', 'Dashboard', 'dash'], ['contas', 'Contas e despesas', 'contas'], ['apagar', 'Contas a pagar', 'apagar'], ['pagas', 'Contas pagas', 'pagas'],
-  ['metas', 'Economias e metas', 'metas'], ['faturamento', 'Metas de faturamento', 'alvo'], ['cadastros', 'Cadastros', 'cad'], ['relatorios', 'Relatórios', 'rel'], ['config', 'Configurações', 'cfg']
+  ['painel', 'Dashboard', 'dash'],
+  ['vendas', 'Vendas e resultado', 'vendas', 'Comercial'], ['equipe', 'Pagamento da equipe', 'equipe'],
+  ['contas', 'Contas e despesas', 'contas', 'Financeiro'], ['apagar', 'Contas a pagar', 'apagar'], ['pagas', 'Contas pagas', 'pagas'],
+  ['metas', 'Economias e metas', 'metas', 'Planejamento'], ['faturamento', 'Metas de faturamento', 'alvo'],
+  ['cadastros', 'Cadastros', 'cad', 'Gestão'], ['relatorios', 'Relatórios', 'rel'], ['config', 'Configurações', 'cfg']
 ];
+const ROTAS_GERAIS = ['painel', 'vendas', 'equipe', 'faturamento', 'relatorios', 'config']; // funcionam na Visão geral
 const PAGES = {};
 function rota() { const p = (location.hash || '#/painel').slice(2).split('/'); return { pg: PAGES[p[0]] ? p[0] : 'painel', sub: p[1] || '' }; }
 
@@ -381,7 +388,7 @@ function render() {
   if ($('#app').hidden) return;
   fecharMenu();
   const r = rota();
-  if (S.esp === 'todos' && !['painel', 'faturamento', 'relatorios', 'config'].includes(r.pg)) { S.esp = S.ultimaEsp || (S.espacos[0] || {}).id; aplicarEspaco(); }
+  if (S.esp === 'todos' && !ROTAS_GERAIS.includes(r.pg)) { S.esp = S.ultimaEsp || (S.espacos[0] || {}).id; aplicarEspaco(); }
   if (render.ultimaRota !== r.pg) { S.sel.clear(); render.ultimaRota = r.pg; }
   const atrasadas = S.lanc.filter(l => st(l).k === 'atrasada').length;
   const atrPorEsp = id => S.A.lanc.filter(l => l.espaco_id === id && st(l).k === 'atrasada').length;
@@ -389,7 +396,7 @@ function render() {
     S.espacos.map(e => { const n = atrPorEsp(e.id); return '<button class="area' + (S.esp === e.id ? ' on' : '') + '" data-a="area" data-v="' + e.id + '"><i class="dot a-' + e.slug + '"></i>' + esc(e.nome) + (n ? '<span class="badge" title="' + n + ' atrasada(s)">' + n + '</span>' : '') + '</button>'; }).join('');
   $('#tbArea').innerHTML = '<button class="chip on" data-a="abrirSide">' + esc(S.esp === 'todos' ? 'Visão geral' : espNome(S.esp)) + ' ▾</button>';
   $('#nav').innerHTML = '<div class="sec">' + esc(S.esp === 'todos' ? 'Visão geral' : 'Menu · ' + espNome(S.esp)) + '</div>' + NAV.map((n, i) =>
-    (i === 4 ? '<div class="sec">Planejamento</div>' : i === 6 ? '<div class="sec">Gestão</div>' : '') +
+    (n[3] ? '<div class="sec">' + n[3] + '</div>' : '') +
     '<a href="#/' + n[0] + '" class="' + (r.pg === n[0] ? 'on' : '') + '">' + ic(n[2]) + esc(n[1]) + (n[0] === 'apagar' && atrasadas ? '<span class="badge">' + atrasadas + '</span>' : '') + '</a>').join('');
   $('#meNome').textContent = S.perfil.nome;
   $('#mePapel').textContent = { admin: 'Administrador', editor: 'Editor', leitor: 'Somente leitura' }[S.perfil.papel];
