@@ -4,6 +4,8 @@
 -- a uma área. TUDO é desfeito no final (cada teste roda num bloco que é
 -- revertido), então nenhum dado do sistema muda.
 -- Resultado: uma linha por teste com OK ou FALHA.
+-- Observação: não testa o registro da sincronização (sync_registrar) para não
+-- interferir numa janela de registro que esteja aberta.
 -- =====================================================================
 create temp table if not exists _res (n serial, teste text, resultado text) on commit preserve rows;
 truncate _res;
@@ -17,7 +19,7 @@ declare
   res text[] := '{}';   -- resultados guardados em variável: sobrevivem ao "desfazer" de cada bloco
 begin
   -- ---------- 1) Visitante sem login (anon) ----------
-  foreach t in array array['lancamentos','perfis','convites','espacos','auditoria','metas_faturamento','v_lancamentos'] loop
+  foreach t in array array['lancamentos','perfis','convites','espacos','auditoria','metas_faturamento','v_lancamentos','pdv_linhas','pdv_sincronizacoes','sync_config','parametros','equipe_dados'] loop
     begin
       execute 'set local role anon';
       execute format('select count(*) from public.%I', t) into n;
@@ -46,6 +48,15 @@ begin
     if sqlerrm <> '__DESFAZ__' then res := res || array['anon muda acesso de usuário', 'OK (bloqueado)']; end if;
   end;
 
+  begin
+    execute 'set local role anon';
+    perform public.pdv_sincronizar('codigo-falso-' || repeat('x', 60), 'bravus', 'Vendas', '[]'::jsonb);
+    res := res || array['anon envia vendas com código falso', 'FALHA: aceitou'];
+    raise exception using message = '__DESFAZ__';
+  exception when others then
+    if sqlerrm <> '__DESFAZ__' then res := res || array['anon envia vendas com código falso', 'OK (bloqueado)']; end if;
+  end;
+
   -- ---------- 2) Usuário logado sem perfil ativo ----------
   begin
     perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
@@ -67,6 +78,18 @@ begin
     res := res || array['editor Bravus lê contas de outras áreas', case when n = 0 then 'OK (0 linhas)' else 'FALHA: leu ' || n end];
     select count(*) into n from public.metas_faturamento where espaco_id <> bravus;
     res := res || array['editor Bravus lê metas de outras áreas', case when n = 0 then 'OK (0 linhas)' else 'FALHA: leu ' || n end];
+    select count(*) into n from public.pdv_linhas where espaco_id <> bravus;
+    res := res || array['editor Bravus lê vendas da Bravinhos', case when n = 0 then 'OK (0 linhas)' else 'FALHA: leu ' || n end];
+    select count(*) into n from public.equipe_dados;
+    res := res || array['editor lê salários da equipe', case when n = 0 then 'OK (0 linhas)' else 'FALHA: leu ' || n end];
+    select count(*) into n from public.parametros where chave = 'bravinhos';
+    res := res || array['editor Bravus lê parâmetros da Bravinhos', case when n = 0 then 'OK (0 linhas)' else 'FALHA: leu ' || n end];
+    begin perform public.sync_abrir_registro();
+      res := res || array['editor abre registro da sincronização', 'FALHA: conseguiu'];
+    exception when others then res := res || array['editor abre registro da sincronização', 'OK (bloqueado)']; end;
+    begin update public.parametros set dados = '{}'::jsonb where chave = 'bravus'; get diagnostics n = row_count;
+      res := res || array['editor altera parâmetros', case when n = 0 then 'OK (bloqueado)' else 'FALHA: alterou' end];
+    exception when others then res := res || array['editor altera parâmetros', 'OK (bloqueado)']; end;
 
     begin update public.perfis set espacos = null where user_id = adm; get diagnostics n = row_count;
       res := res || array['editor libera todas as áreas para si', case when n = 0 then 'OK (bloqueado)' else 'FALHA: conseguiu' end];

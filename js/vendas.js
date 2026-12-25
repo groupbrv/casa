@@ -151,7 +151,7 @@ function vdAlertas(lista) {
 }
 function vdLoja(code, comp) {
   const nome = code === 'bravus' ? 'Bravus' : 'Bravinhos';
-  if (!VD.temDados[code]) return '<div class="tbl-wrap"><div class="empty"><b>Dados insuficientes</b>As vendas de ' + nome + ' ainda não chegaram ao BRV360.</div></div>';
+  if (!VD.temDados[code]) return '<div class="tbl-wrap" style="margin-bottom:16px"><div class="empty"><b>Dados insuficientes</b>As vendas de ' + nome + ' ainda não chegaram ao BRV360.</div></div><div class="cards">' + vdConferenciaCard(code) + '</div>';
   const r = vdPainel(code, comp); if (r.erro) return '<div class="tbl-wrap"><div class="empty"><b>Não foi possível calcular</b>' + esc(r.erro) + '</div></div>';
   const p = r.p, k = p.kpis, a = p.anterior;
   const varr = (x, y) => y ? ((x - y) / Math.abs(y)) : null;
@@ -170,6 +170,7 @@ function vdLoja(code, comp) {
     '<div class="card c12"><h3>Equipe no mês</h3><div class="tbl-wrap" style="box-shadow:none"><table class="tbl static"><thead><tr><th>Vendedor</th><th class="r">Vendas</th><th class="r">Total</th><th class="r">Ticket</th><th class="r">Peças/venda</th><th class="r">Desconto</th></tr></thead><tbody>' +
     (p.equipe.length ? p.equipe.map(e => '<tr><td>' + esc(e.nome) + '</td><td class="r num">' + e.vendas + '</td><td class="r num">' + Rc0(e.total) + '</td><td class="r num">' + Rc0(e.ticket) + '</td><td class="r num">' + e.pa.toFixed(2).replace('.', ',') + '</td><td class="r num">' + pctTx(e.descPct) + '</td></tr>').join('') : '<tr><td colspan="6" class="muted">Sem vendas no mês.</td></tr>') + '</tbody></table></div></div>' +
     (p.receber && p.receber.total ? '<div class="card c6"><h3>A receber (fiado)</h3><div class="big num">' + Rc0(p.receber.total) + '</div><div class="muted" style="font-size:13px">' + p.receber.qtd + ' venda(s) · ' + Rc0(p.receber.vencido) + ' há mais de ' + p.receber.dias + ' dias</div></div>' : '') +
+    vdConferenciaCard(code) +
     '<div class="card c6"><h3>Estoque</h3><div class="mini"><div><small>A custo</small><b class="num">' + Rc0(p.estoque.valorCusto) + '</b></div><div><small>Valor de venda</small><b class="num">' + Rc0(p.estoque.valorVenda) + '</b></div><div><small>Cobertura</small><b class="num">' + (p.estoque.cobertura != null ? p.estoque.cobertura + ' dias' : '—') + '</b></div></div><div class="muted" style="font-size:12.5px">' + p.estoque.pecas + ' peça(s) · parado há ' + p.estoque.paradoDias + '+ dias: ' + Rc0(p.estoque.parado.valorCusto) + ' a custo</div></div>' +
     '</div>';
 }
@@ -267,3 +268,49 @@ Object.assign(ACTIONS, {
     });
   }
 });
+
+/* ---------- conferência dos custos fixos (Wilma × contas recorrentes do BRV360) ---------- */
+const CF_CHAVES = [['aluguel'], ['iptu'], ['pro-labore', 'pro labore', 'prolabore'], ['energia', 'luz'], ['agua'], ['internet', 'telefone'], ['contador', 'contabil'],
+  ['sistema', 'assinatura'], ['marketing', 'filmaker', 'filmmaker'], ['limpeza', 'seguranca'], ['vendedor', 'salario', 'supervisor', 'folha'], ['prestacao', 'emprestimo', 'financiamento'], ['das', 'mei', 'imposto']];
+const cfNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const cfGrupo = s => { const n = cfNorm(s); const i = CF_CHAVES.findIndex(g => g.some(k => n.includes(k))); return i < 0 ? 'outro:' + n : String(i); };
+function cfConferencia(code) {
+  const g = VD.params.grupo || {};
+  const wil = (g.custos_wilma || []).filter(c => c.loja === code || c.loja === 'compartilhado');
+  const espId = (S.espacos.find(e => e.slug === code) || {}).id;
+  const brv = (S.A.rec || []).filter(r => r.espaco_id === espId && r.ativo && !r.excluido_em).map(r => {
+    const t = (S.A.cad || []).find(c => c.id === r.tipo_id), cat = (S.A.cad || []).find(c => c.id === r.categoria_id);
+    return { desc: r.descricao, valor: Math.round(+r.valor * 100), fixa: t && t.natureza === 'fixa', mercadoria: !!(cat && /mercadoria/i.test(cat.nome)) };
+  });
+  const grupos = {};
+  wil.forEach(c => { const k = cfGrupo(c.item); (grupos[k] = grupos[k] || { w: [], b: [] }).w.push(c); });
+  brv.forEach(r => { const k = cfGrupo(r.desc); (grupos[k] = grupos[k] || { w: [], b: [] }).b.push(r); });
+  return Object.values(grupos).map(x => {
+    const vw = soma(x.w, c => c.loja === 'compartilhado' ? c.valor / 2 : c.valor), soMerc = x.b.length && x.b.every(r => r.mercadoria), vb = soma(x.b.filter(r => soMerc || !r.mercadoria), r => r.valor);
+    const st = !x.w.length ? (x.b.every(r => r.mercadoria) ? 'fora' : 'so_brv') : !x.b.length ? 'so_wilma' : Math.abs(vw - vb) < 100 ? 'igual' : 'diferente';
+    return { wilma: x.w.map(c => c.item + (c.loja === 'compartilhado' ? ' (compartilhado, metade)' : '')).join(' + '), vw, brv: x.b.map(r => r.desc + (r.mercadoria ? ' (mercadoria: não é custo fixo)' : '')).join(' + '), vb, st };
+  }).sort((a, b) => ['diferente', 'so_wilma', 'so_brv', 'igual', 'fora'].indexOf(a.st) - ['diferente', 'so_wilma', 'so_brv', 'igual', 'fora'].indexOf(b.st));
+}
+function vdConferenciaCard(code) {
+  if (!eAdmin()) return '';
+  const g = VD.params.grupo || {}; if (!(g.custos_wilma || []).length) return '';
+  const L = cfConferencia(code); const nome = code === 'bravus' ? 'Bravus' : 'Bravinhos';
+  const rot = { igual: ['p-paga', 'Igual'], diferente: ['p-hoje', 'Valor diferente'], so_wilma: ['p-atrasada', 'Só no Wilma'], so_brv: ['p-hoje', 'Só no BRV360'], fora: ['', 'Fora do cálculo'] };
+  const tw = soma(L, x => x.vw), tb = soma(L.filter(x => x.st !== 'fora'), x => x.vb);
+  const usando = (g.custos_fonte || 'wilma') === 'brv360';
+  return '<div class="card c12"><h3>Conferência dos custos fixos · ' + nome + '<span class="r">Wilma ' + Rc0(tw) + ' × BRV360 ' + Rc0(tb) + '</span></h3>' +
+    '<p class="muted" style="margin:0 0 10px;font-size:13px">O ponto de equilíbrio usa hoje a lista ' + (usando ? 'das <b>contas recorrentes fixas do BRV360</b>' : '<b>importada do Wilma</b>') + '. Para cumprir a decisão de manter os custos só no BRV360, acerte as diferenças em Contas e despesas (contas recorrentes) e depois troque a fonte abaixo. Custos rateados entre as lojas: escreva [rateio] nas observações da conta recorrente.</p>' +
+    '<div class="tbl-wrap" style="box-shadow:none"><table class="tbl static"><thead><tr><th>Wilma</th><th class="r">Valor</th><th>BRV360 (contas recorrentes)</th><th class="r">Valor</th><th>Situação</th></tr></thead><tbody>' +
+    L.map(x => '<tr><td>' + esc(x.wilma || '—') + '</td><td class="r num">' + (x.wilma ? Rc0(x.vw) : '—') + '</td><td>' + esc(x.brv || '—') + '</td><td class="r num">' + (x.brv ? Rc0(x.vb) : '—') + '</td><td><span class="pill ' + rot[x.st][0] + '"><i></i>' + rot[x.st][1] + '</span></td></tr>').join('') +
+    '</tbody></table></div><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm' + (usando ? '' : ' pri') + '" data-a="cfFonte" data-v="' + (usando ? 'wilma' : 'brv360') + '">' + (usando ? 'Voltar a usar a lista do Wilma' : 'Usar as contas recorrentes do BRV360') + '</button></div></div>';
+}
+ACTIONS.cfFonte = async el => {
+  const v = el.dataset.v;
+  const txt = v === 'brv360' ? 'O ponto de equilíbrio das duas lojas passa a usar as contas recorrentes fixas do BRV360 (sem as de mercadoria). Confira a tabela antes: itens que estão só no Wilma deixam de contar.' : 'O ponto de equilíbrio volta a usar a lista importada do Wilma.';
+  if (!await confirmar('Trocar a fonte dos custos fixos?', txt, 'Trocar', false)) return;
+  try {
+    const g = Object.assign({}, VD.params.grupo || {}, { custos_fonte: v });
+    const { error } = await S.sb.from('parametros').update({ dados: g }).eq('chave', 'grupo'); if (error) throw traduz(error);
+    await vdCarregar(true); render(); toast('Fonte dos custos fixos atualizada.');
+  } catch (e) { toast(e.message, true); }
+};
