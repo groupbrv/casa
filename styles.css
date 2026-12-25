@@ -341,3 +341,28 @@ label.chip{cursor:pointer}
   .tbl th{position:static}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* metas de faturamento */
+.fat-info{display:flex;gap:12px;align-items:flex-start;background:var(--info-soft);color:var(--ink-2);border-radius:var(--radius);padding:12px 14px;font-size:13px;margin-bottom:18px}
+.fat-info .i{flex:none;color:var(--info);margin-top:1px}
+.fat-h{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 10px}
+.fat-grid{display:grid;gap:12px}
+.fat-grid.g1{grid-template-columns:1fr}.fat-grid.g2{grid-template-columns:repeat(2,1fr)}.fat-grid.g4{grid-template-columns:repeat(4,1fr)}.fat-grid.g6{grid-template-columns:repeat(4,1fr)}
+.fat-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);min-width:0}
+.fat-card.fat-edit{cursor:pointer;transition:border-color .15s}
+.fat-card.fat-edit:hover,.fat-card.fat-edit:focus-visible{border-color:var(--navy);outline:none}
+.fat-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fat-top b{font-size:14px}
+.fat-nivel{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.fat-meta{font-size:20px;font-weight:700;margin-top:6px;letter-spacing:-.01em}
+.fat-ano .fat-meta{font-size:26px}
+.fat-meta .muted{font-size:12.5px;font-weight:500}
+.fat-vazio{color:var(--warn);font-size:15px;font-weight:600}
+.fat-real{font-size:12.5px;color:var(--ink-2);margin-top:4px}
+.fat-bar{height:6px;background:var(--line-2);border-radius:99px;margin-top:8px;overflow:hidden}
+.fat-bar i{display:block;height:100%;background:var(--good);border-radius:99px}
+.fat-aviso{margin-top:8px;font-size:12px;color:var(--warn);background:var(--warn-soft);border-radius:8px;padding:6px 8px}
+.fat-dica{margin-top:8px;font-size:12px;color:var(--muted)}
+.fat-obs{margin-top:8px;font-size:12px;color:var(--muted);border-top:1px solid var(--line-2);padding-top:6px;white-space:pre-wrap}
+@media (max-width:1100px){.fat-grid.g4,.fat-grid.g6{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.fat-grid.g2,.fat-grid.g4{grid-template-columns:1fr}.fat-grid.g6{grid-template-columns:repeat(2,1fr)}.fat-grid.g6 .fat-meta{font-size:16px}.fat-grid.g6 .fat-card{padding:12px}}
