@@ -1,12 +1,12 @@
 /**
  * BRV360 Sincronização — copia as vendas dos PDVs (Bravus e Bravinhos) para o BRV360.
  *
- * - Só LÊ as planilhas dos PDVs (permissão somente leitura). Nada muda nelas.
+ * - Só LÊ as planilhas dos PDVs (serviço avançado "Sheets", permissão somente leitura). Nada muda nelas.
  * - Não envia dados pessoais de clientes nem PINs.
  * - Roda sozinha a cada 10 minutos depois de ativada.
  *
  * Para ativar (uma vez):
- *   1. No BRV360, em Configurações, clique em "Abrir registro da sincronização" (vale 15 minutos).
+ *   1. No BRV360, em Comercial › Vendas e resultado, clique em "Abrir registro da sincronização" (vale 15 minutos).
  *   2. Aqui, escolha a função "ativar" e clique em Executar. Autorize o acesso pedido pelo Google.
  *   3. Pronto: a primeira cópia é feita na hora e as próximas a cada 10 minutos.
  */
@@ -68,12 +68,11 @@ function sincronizar() {
   try {
     const resumo = {};
     Object.keys(LOJAS).forEach(function (loja) {
-      const ss = SpreadsheetApp.openById(LOJAS[loja]);
       resumo[loja] = {};
+      const valores = lerLoja_(LOJAS[loja]);
       Object.keys(ABAS).forEach(function (aba) {
-        const sh = ss.getSheetByName(aba);
-        if (!sh) { resumo[loja][aba] = 'aba não encontrada'; return; }
-        const linhas = ler_(sh, ABAS[aba], aba);
+        if (!valores[aba]) { resumo[loja][aba] = 'aba não encontrada'; return; }
+        const linhas = linhas_(valores[aba], ABAS[aba], aba);
         resumo[loja][aba] = rpc_('pdv_sincronizar', { p_token: token, p_loja: loja, p_aba: aba, p_linhas: linhas });
       });
     });
@@ -81,8 +80,23 @@ function sincronizar() {
   } finally { lock.releaseLock(); }
 }
 
-function ler_(sh, colunas, aba) {
-  const v = sh.getDataRange().getValues();
+// Lê de uma vez todas as abas usadas (Sheets API, somente leitura), como o painel Wilma faz
+const DATA_COL = /^(Data|Prazo|Validade|Última)|Data\/Hora| Em$/;
+function lerLoja_(id) {
+  const meta = Sheets.Spreadsheets.get(id, { fields: 'sheets(properties(title))' });
+  const nomes = (meta.sheets || []).map(function (x) { return x.properties.title; });
+  const want = Object.keys(ABAS).filter(function (a) { return nomes.indexOf(a) >= 0; });
+  const res = Sheets.Spreadsheets.Values.batchGet(id, { ranges: want.map(function (n) { return "'" + n + "'"; }), valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' });
+  const out = {};
+  (res.valueRanges || []).forEach(function (vr, i) { out[want[i]] = vr.values || []; });
+  return out;
+}
+function serialIso_(v) { // número de série da planilha (hora local de Fortaleza) → texto ISO com fuso
+  const d = new Date(Math.round((v - 25569) * 864e5));
+  const p = function (n) { return ('0' + n).slice(-2); };
+  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + 'T' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) + '-03:00';
+}
+function linhas_(v, colunas, aba) {
   if (v.length < 2) return [];
   const head = v[0].map(function (h) { return String(h).trim(); });
   const idx = Array.isArray(colunas)
@@ -90,13 +104,13 @@ function ler_(sh, colunas, aba) {
     : head.map(function (h, i) { return [h, i]; }).filter(function (x) { return x[0] && colunas.exceto.indexOf(x[0]) < 0; });
   const out = [];
   for (let i = 1; i < v.length; i++) {
-    const r = v[i];
-    if (!r.some(function (x) { return x !== '' && x !== null; })) continue;
+    const r = v[i] || [];
+    if (!r.some(function (x) { return x !== '' && x !== null && x !== undefined; })) continue;
     const o = {};
     idx.forEach(function (x) {
       let val = r[x[1]];
-      if (val instanceof Date) val = Utilities.formatDate(val, TZ, "yyyy-MM-dd'T'HH:mm:ssXXX");
-      if (val !== '' && val !== null) o[x[0]] = val;
+      if (typeof val === 'number' && val > 0 && DATA_COL.test(x[0])) val = serialIso_(val);
+      if (val !== '' && val !== null && val !== undefined) o[x[0]] = val;
     });
     if (aba === 'Config' && CONFIG_CHAVES.indexOf(String(o['Chave'] || '')) < 0) continue;
     out.push(o);
