@@ -23,8 +23,8 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] Backup das configurações do Wilma
 - [x] Tela "Metas de faturamento" (12, 6 e 3 meses + mensal), metas em branco — `js/faturamento.js`
 - [x] Migração `db/04_metas_faturamento.sql` (tabela de metas + correções de segurança) — testada em cópia local
-- [ ] Aplicar `db/04_metas_faturamento.sql` no Supabase e rodar `db/testes_seguranca.sql` (24 testes)
-- [ ] Incluir `metas_faturamento` no backup automático (`casa-backup`, variável TABELAS)
+- [x] `db/04_metas_faturamento.sql` aplicado no Supabase em 25/12/2026; `db/testes_seguranca.sql`: 24 de 24 OK em produção
+- [x] `metas_faturamento` incluída no backup automático (`casa-backup`)
 - [ ] Tabelas de vendas + sincronização com os PDVs (conta de serviço Google, leitura)
 - [ ] Parâmetros das lojas, custos fixos e equipe importados do backup do Wilma
 - [ ] Tela de Vendas, ponto de equilíbrio e fechamento da equipe
