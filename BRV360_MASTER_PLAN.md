@@ -20,15 +20,27 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 
 ## Fase 1 — andamento
 - [x] Diagnóstico dos quatro sistemas (sem alterações)
-- [x] Backup das configurações do Wilma
-- [x] Tela "Metas de faturamento" (12, 6 e 3 meses + mensal), metas em branco — `js/faturamento.js`
-- [x] Migração `db/04_metas_faturamento.sql` (tabela de metas + correções de segurança) — testada em cópia local
-- [x] `db/04_metas_faturamento.sql` aplicado no Supabase em 25/12/2026; `db/testes_seguranca.sql`: 24 de 24 OK em produção
-- [x] `metas_faturamento` incluída no backup automático (`casa-backup`)
-- [ ] Tabelas de vendas + sincronização com os PDVs (conta de serviço Google, leitura)
-- [ ] Parâmetros das lojas, custos fixos e equipe importados do backup do Wilma
-- [ ] Tela de Vendas, ponto de equilíbrio e fechamento da equipe
-- [ ] Período em paralelo com o Wilma e comparação dos números
+- [x] Backup das configurações do Wilma (arquivo privado no Drive)
+- [x] Tela "Metas de faturamento" (12, 6 e 3 meses + mensal), com realizado vindo das vendas — `js/faturamento.js`
+- [x] `db/04` metas + correções de segurança (aplicado 25/12/2026)
+- [x] `db/05` espelho das vendas (`pdv_linhas`) e sincronização com registro por janela de 15 min (aplicado)
+- [x] `db/06` equipe (só administradores) + parâmetros e equipe importados do Wilma direto no banco (dados fora do repositório, que é público)
+- [x] Motor de cálculo `js/motor.js` gerado do código do Wilma por `tools/montar_motor.py` (mesmas regras, sem reescrita)
+- [x] Telas: Vendas e resultado (loja e consolidado, equilíbrio consolidado pelo mix), Pagamento da equipe (lançar, fechar, marcar pago)
+- [x] Conferência dos custos fixos (Wilma × contas recorrentes) com troca de fonte pelo administrador
+- [x] Rotina "BRV360 Sincronização" criada no Apps Script do proprietário (só leitura, Sheets API) — código em `sync/`
+- [x] Usuário da vendedora da Bravinhos corrigido na aba Funcionarios do PDV
+- [x] Testes de segurança: 35 de 35 OK em produção (`db/testes_seguranca.sql`)
+- [ ] **Autorizar a rotina no Google** (proprietário): abrir registro em Vendas e resultado → executar `ativar` → Permitir
+- [ ] Conferir custos fixos e trocar a fonte para as contas recorrentes do BRV360 (decisão 2)
+- [ ] Rodar BRV360 e Wilma juntos por 2 semanas e comparar faturamento, equilíbrio, meta diária e comissão
+- [ ] Integrar o pagamento da equipe a Contas (hoje há salário como conta recorrente: decidir para não duplicar)
+- [ ] Desativar o painel Wilma (após os critérios de aceitação)
+
+## Fase 2 — Patrimônio e reserva (adiantada a pedido, 25/12/2026)
+- [x] `db/07` bens, dívidas e fotografia mensal, com RLS por área (aplicado)
+- [x] Tela Patrimônio e reserva: patrimônio líquido, ativos, dívidas, reserva, meses de segurança, evolução; estoque das lojas entra automático
+- [ ] Cadastrar bens, dívidas e reserva (proprietário) e registrar a primeira fotografia mensal
 
 ## Regras de cálculo (preservadas do Wilma)
 - Equilíbrio = custos fixos ÷ % de margem de contribuição (margem dos últimos 90 dias).
