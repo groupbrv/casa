@@ -52,9 +52,9 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 
 ## Ajustes pedidos em 25/12/2026 (noite)
 - [x] Tudo de "Pagamento da equipe" do Wilma conferido com o Wilma ao vivo (idêntico ao backup): equipe, folhas de nov e dez já estavam; fichas cadastrais importadas (`db/09`, só administradores; dados fora do repositório)
-- [x] Comissão por loja a partir de dez/2026 (`tools/motor_brv360.js`): faturamento mínimo da loja libera a comissão; faixa pela meta individual em cada loja; tabela de faixas por loja. Meses anteriores seguem a regra do Wilma
+- [x] Comissão (RV) por loja a partir de dez/2026 (`tools/motor_brv360.js`), corrigida em 25/12 à noite: o faturamento total da loja só destrava a faixa da regra de comissão do PDV da loja (aba ComissaoRegras); o % incide só sobre a base elegível da pessoa na loja (pago na hora + fiado quando pago − trocas/devoluções; fiado a receber nunca entra). Sem meta individual. Meses anteriores seguem a regra do Wilma
 - [x] Plano 5W2H opcional em cada meta de faturamento (coluna `plano`), aba Planejamento → Metas de faturamento (abre em 2027)
-- [ ] Definir faturamento mínimo e faixas de cada loja e as metas por loja de dezembro antes de fechar o mês (proprietário)
+- Faixas de comissão são mantidas no PDV de cada loja; o BRV360 lê a regra vigente a cada sincronização
 - Histórico de eventos do Wilma (46 registros) não foi migrado: é só registro de atividade, segue no Wilma
 
 ## Fase 3 — Planejamento (25/12/2026)

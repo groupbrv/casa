@@ -1482,19 +1482,17 @@ function saveFicha(token, id, d) {
   });
 }
 
-/* ===== BRV360 • regras de comissão por loja (aprovadas pelo proprietário em 25/12/2026) =====
-   Substituem as funções de mesmo nome do Wilma na geração do motor (tools/montar_motor.py).
-   Cada loja tem:
-     - faturamento mínimo da LOJA no mês que libera a comissão (0 = sempre liberada);
-     - tabela de faixas própria (% da meta → % de comissão).
-   Cada vendedora tem uma meta por loja. Em cada loja: se a loja passou do mínimo, a faixa sai
-   de quanto ela atingiu da meta dela ali, e o % incide sobre o que ela vendeu naquela loja.
-   O faturamento da loja segue a mesma regra das vendas (recebido na hora, fiado quando pago,
-   devoluções abatidas no mês) e soma todas as vendas da loja, com ou sem vendedor.
-   Vale a partir de REGRA_LOJA_DESDE; meses anteriores continuam com o cálculo original do Wilma
-   (meta única, vendas das duas lojas somadas).
-   Dados antigos continuam válidos: faixas únicas valem para as duas lojas, e a meta única
-   de uma pessoa vale para a loja principal dela. */
+/* ===== BRV360 • comissão (RV) por loja, pela regra do PDV de cada loja — aprovada pelo proprietário em 25/12/2026 =====
+   Substitui funções de mesmo nome do Wilma na geração do motor (tools/montar_motor.py).
+   Em cada loja onde a pessoa vende:
+     1) O FATURAMENTO TOTAL DA LOJA no mês só DESTRAVA A FAIXA: ele é comparado com as faixas em R$
+        da regra de comissão cadastrada no PDV da loja (aba ComissaoRegras, regra vigente da pessoa).
+     2) O % da faixa destravada incide só sobre a BASE ELEGÍVEL DA PESSOA naquela loja: o que ela
+        vendeu e já foi recebido (parte paga na hora + fiado quando é pago), menos trocas e
+        devoluções do mês. Fiado ainda a receber nunca entra.
+   Modelo FAIXA_ATINGIDA: % da faixa. Outros modelos (progressivo): taxa efetiva da loja na tabela.
+   Faturamento da loja = mesma regra das vendas, somando todas as vendas da loja no mês.
+   Vale a partir de REGRA_LOJA_DESDE; meses anteriores seguem o cálculo original do Wilma. */
 function folhaRegras_() {
   const r = pget_('WILMA_FOLHA_REGRAS', null) || {};
   const ord = function (fx) { return fx.slice().sort(function (a, b) { return a.de - b.de; }); };
@@ -1516,6 +1514,17 @@ function metaLoja_(emp, mes, code) {
 }
 const REGRA_LOJA_DESDE = '2026-12';
 function fatLoja_(b) { let t = 0; Object.keys(b.by).forEach(function (k) { t += b.by[k].base; }); return Math.max(0, t); }
+function regraPdv_(code, sid, comp) {
+  const L = lojas_().find(function (x) { return x.code === code; }); if (!L) return null;
+  useStore_(L); const E = comData_();
+  return ruleFor_(E, sid, comp);
+}
+function faixaLoja_(R, fat) { // faixa destravada pelo faturamento da loja
+  if (!R || !R.faixas || !R.faixas.length) return null;
+  const k = commCalc_(R, fat);
+  const taxa = R.modelo === 'FAIXA_ATINGIDA' ? k.pct / 100 : (fat > 0 ? k.com / fat : 0);
+  return { idx: k.faixa, pct: Math.round(taxa * 10000) / 100, taxa: taxa, txt: k.faixaTxt, proxima: k.proxima, maxima: k.maxima };
+}
 function calcEmp_(emp, comp, mes, regras, bases) {
   if (comp < REGRA_LOJA_DESDE) {
     const metas = {}; Object.keys(mes.metas).forEach(function (k) { const v = mes.metas[k]; metas[k] = v && typeof v === 'object' ? Object.keys(v).reduce(function (t, c) { return t + (+v[c] || 0); }, 0) : v; });
@@ -1526,27 +1535,22 @@ function calcEmp_(emp, comp, mes, regras, bases) {
   const salarioMes = Math.round(emp.salario * dias / 30);
   const faltas = Number(lanc.faltas) || 0, dsr = Number(lanc.dsr) || 0;
   const descFaltas = Math.round(emp.salario / 30 * (faltas + dsr));
-  const porLoja = []; let base = 0, metaTot = 0, comissao = 0; let prox = null;
+  const porLoja = []; let base = 0, comissao = 0;
   Object.keys(bases).forEach(function (code) {
     const sid = (emp.vend || {})[code]; if (!sid) return;
-    const R = (regras.lojas || {})[code] || { minimo: 0, faixas: regras.faixas };
     const fat = fatLoja_(bases[code]);
     const b = bases[code].by[sid] || { vendas: 0, pecas: 0, vendido: 0, fiadoRecebido: 0, devolucoes: 0, base: 0, linhas: [] };
     const bl = Math.max(0, b.base);
-    const meta = metaLoja_(emp, mes, code);
-    const liberado = fat >= R.minimo;
-    const ating = meta > 0 ? bl / meta * 100 : 0;
-    const pct = emp.comissiona && meta > 0 && liberado ? pctAting_(R.faixas, ating) : 0;
-    const com = Math.round(bl * pct / 100);
-    const pf = R.faixas.find(function (f) { return f.de > ating + 1e-9; });
-    const proxL = emp.comissiona && meta > 0 && pf ? { de: pf.de, pct: pf.pct, falta: Math.max(0, Math.round(meta * pf.de / 100) - bl) } : null;
+    const R = regraPdv_(code, sid, comp);
+    const fx = faixaLoja_(R, fat);
+    const pct = emp.comissiona && fx ? fx.pct : 0;
+    const com = emp.comissiona && fx ? Math.round(bl * fx.taxa) : 0;
     porLoja.push({ loja: code, id: sid, vendas: b.vendas, pecas: b.pecas || 0, vendido: b.vendido, fiadoRecebido: b.fiadoRecebido, devolucoes: b.devolucoes, base: b.base,
-      meta: meta, ating: ating, pct: pct, comissao: com, fatLoja: fat, minimo: R.minimo, liberado: liberado, faltaLiberar: liberado ? 0 : R.minimo - fat, proxFaixa: proxL,
+      fatLoja: fat, regra: R ? { id: R.id, nome: R.nome, modelo: R.modelo, faixas: R.faixas } : null, faixa: fx ? fx.idx : -1, faixaTxt: fx ? fx.txt : 'Sem regra de comissão no PDV',
+      pct: pct, comissao: com, proxFaixa: fx && fx.proxima ? { de: fx.proxima.de, pct: fx.proxima.pct, falta: fx.proxima.falta } : null, maxima: fx ? fx.maxima : false,
       linhas: b.linhas.map(function (l) { return [l.t, l.no, l.tipo, l.valor, l.cliente]; }) });
-    base += bl; metaTot += meta; comissao += com;
-    if (proxL && liberado && (!prox || code === emp.loja)) prox = Object.assign({ loja: code }, proxL);
+    base += bl; comissao += com;
   });
-  const ating = metaTot > 0 ? base / metaTot * 100 : 0;
   const pctCom = base > 0 ? Math.round(comissao / base * 10000) / 100 : 0;
   const bonus = (lanc.extras || []).filter(function (x) { return x.tipo === '+'; });
   const outros = (lanc.extras || []).filter(function (x) { return x.tipo === '-'; });
@@ -1559,7 +1563,7 @@ function calcEmp_(emp, comp, mes, regras, bases) {
   const irrf = lanc.irrf !== undefined && lanc.irrf !== null ? Math.round(lanc.irrf) : ir.valor;
   const aPagar = bruto - inss - irrf - totAdiant - totOutros;
   return { id: emp.id, nome: emp.nome, cargo: emp.cargo, loja: emp.loja, salario: emp.salario, dias: dias, salarioMes: salarioMes, faltas: faltas, dsr: dsr, descFaltas: descFaltas,
-    porLoja: porLoja, base: base, meta: metaTot, ating: ating, pctCom: pctCom, comissiona: !!emp.comissiona, comissao: comissao, proxFaixa: prox, regraPorLoja: true,
+    porLoja: porLoja, base: base, meta: 0, ating: 0, pctCom: pctCom, comissiona: !!emp.comissiona, comissao: comissao, proxFaixa: null, regraPorLoja: true, regraPdv: true,
     bonus: bonus, outros: outros, adiant: adiant, totBonus: totBonus, totOutros: totOutros, totAdiant: totAdiant,
     bruto: bruto, inss: inss, inssCalc: inssCalc, inssManual: inss !== inssCalc, irrf: irrf, irrfCalc: ir.valor, irrfManual: irrf !== ir.valor, ir: ir, dependentes: emp.dependentes || 0,
     fgts: Math.round(bruto * 0.08), aPagar: aPagar, desligamento: emp.desligamento || '', admissao: emp.admissao || '' };

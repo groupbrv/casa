@@ -35,7 +35,7 @@ PAGES.equipe = {
     let acts = '';
     if (aba === 'fech') { if (!F.fechado && F.linhas.length) acts = '<button class="btn pri" data-a="eqFechar">Fechar o mês</button>'; else if (F.fechado && !F.linhas.some(l => l.pago)) acts = '<button class="btn" data-a="eqReabrir">Reabrir o mês</button>'; }
     const nav = '<div class="mesnav"><button data-a="eqMes" data-v="-1" aria-label="Mês anterior">‹</button><span>' + mesTitulo(comp) + '</span><button data-a="eqMes" data-v="1"' + (comp >= mesKey(S.hoje) ? ' disabled' : '') + ' aria-label="Próximo mês">›</button></div>';
-    const head = pageHead('Pagamento da equipe', mesTitulo(comp) + ' · ' + (eqPorLoja(comp) ? 'comissão calculada em cada loja' : 'regra do Wilma (meta única, duas lojas somadas)'), acts);
+    const head = pageHead('Pagamento da equipe', mesTitulo(comp) + ' · ' + (eqPorLoja(comp) ? 'comissão pela regra do PDV de cada loja' : 'regra do Wilma (meta única, duas lojas somadas)'), acts);
     const tabs = '<div class="tabs">' + EQ_ABAS.map(([k, t]) => '<a href="#/equipe/' + k + '" class="' + (k === aba ? 'on' : '') + '">' + t + '</a>').join('') + '</div>';
     const filtros = '<div class="filters"><span class="lbl">Mês</span>' + nav + st + '</div>';
     const erros = F.erros.length ? '<div class="fat-aviso" style="margin-bottom:12px">Não consegui ler: ' + esc(F.erros.join(' · ')) + '</div>' : '';
@@ -60,16 +60,18 @@ function eqFechamento(F) {
   if (F.outras && F.outras.length) h += '<div class="card" style="margin-top:16px"><h3>Vendas que não entram em comissão</h3><p class="muted" style="margin:-6px 0 10px;font-size:12.5px">Vendas de quem não está na equipe ou não foi ligado ao vendedor da loja em Equipe e metas.</p>' +
     F.outras.map(o => '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>' + dotLoja(o.loja) + esc(o.nome) + ' <span class="muted">· ' + EQ_NOME[o.loja] + ' · ' + o.vendas + ' venda(s)</span></span><b class="num">' + Rc(o.base) + '</b></div>').join('') + '</div>';
   h += '<p class="muted" style="font-size:12.5px;margin-top:14px">Base da comissão: o que cada pessoa vendeu como vendedora responsável — valor pago na hora (já com desconto), fiado só quando é pago, menos trocas e devoluções do mês. ' +
-    (eqPorLoja(F.comp) ? 'Desde dezembro de 2026 a comissão é calculada em cada loja: a loja precisa passar do faturamento mínimo e a faixa sai da meta da pessoa naquela loja. ' : '') +
+    (eqPorLoja(F.comp) ? 'Desde dezembro de 2026, em cada loja, o faturamento total da loja destrava a faixa da regra de comissão do PDV e o % incide só sobre a base elegível de cada pessoa. ' : '') +
     'INSS e IRRF pelas tabelas oficiais de 2026; FGTS (8%) é pago pela empresa e não sai do salário. O pagamento ainda não gera lançamento em Contas.</p>';
   return h;
 }
 function eqResumoLojas(F) {
   const visto = {};
-  F.linhas.forEach(l => (l.porLoja || []).forEach(p => { if (p.fatLoja !== undefined) visto[p.loja] = p; }));
-  return '<div class="alertas" style="margin-bottom:16px">' + LOJAS_PDV.map(c => { const p = visto[c]; const R = (F.regras.lojas || {})[c] || {};
+  F.linhas.forEach(l => (l.porLoja || []).forEach(p => { if (p.fatLoja !== undefined && (!visto[p.loja] || p.regra)) visto[p.loja] = p; }));
+  return '<div class="alertas" style="margin-bottom:16px">' + LOJAS_PDV.map(c => { const p = visto[c];
     if (!p) return '<div class="al al-info"><b>' + EQ_NOME[c] + '</b>: ninguém da equipe ligado a esta loja.</div>';
-    return '<div class="al ' + (p.liberado ? 'al-good' : 'al-crit') + '"><b>' + EQ_NOME[c] + '</b>: faturamento do mês ' + Rc0(p.fatLoja) + (R.minimo ? ' · mínimo ' + Rc0(R.minimo) + (p.liberado ? ' · comissão liberada' : ' · comissão bloqueada, faltam ' + Rc0(p.faltaLiberar)) : ' · sem faturamento mínimo definido (Regras e tabelas)') + '</div>'; }).join('') + '</div>';
+    if (!p.regra) return '<div class="al al-warn"><b>' + EQ_NOME[c] + '</b>: faturamento do mês ' + Rc0(p.fatLoja) + ' · sem regra de comissão vigente no PDV da loja.</div>';
+    return '<div class="al ' + (p.pct > 0 ? 'al-good' : 'al-crit') + '"><b>' + EQ_NOME[c] + '</b>: a loja faturou ' + Rc0(p.fatLoja) + ' no mês e destravou a <b>' + esc(p.faixaTxt) + '</b>' +
+      (p.proxFaixa ? ' · faltam ' + Rc0(p.proxFaixa.falta) + ' de faturamento da loja para ' + pctS(p.proxFaixa.pct) : p.maxima ? ' · faixa máxima' : '') + '</div>'; }).join('') + '</div>';
 }
 const eqLn = (sinal, rot, det, v, cls) => '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;' + (cls === 'sub' ? 'border-top:1px solid var(--line);font-weight:600' : cls === 'tot' ? 'border-top:2px solid var(--navy);font-weight:800;font-size:15px' : '') + '"><span>' + (sinal ? '<b style="display:inline-block;width:14px;color:' + (sinal === '−' ? 'var(--crit)' : 'var(--good)') + '">' + sinal + '</b> ' : '') + rot + (det ? ' <span class="muted" style="font-size:12.5px">' + det + '</span>' : '') + '</span><span class="num">' + Rc(sinal ? Math.abs(v) : v) + '</span></div>';
 function eqBarra(ating, faixas, pctOk) {
@@ -85,7 +87,15 @@ function eqCard(F, l) {
   // meta e comissão
   h += '<div style="margin:14px 0;padding:12px;border-radius:10px;background:var(--bg)">';
   if (!l.comissiona) h += '<div class="muted">Não recebe comissão (configurado em Equipe e metas).</div>';
-  else if (l.regraPorLoja) {
+  else if (l.regraPdv) {
+    if (!l.porLoja.length) h += '<div class="fat-aviso">Não está ligada a nenhum vendedor das lojas. Ligue em Equipe e metas.</div>';
+    l.porLoja.forEach(p => {
+      h += '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px"><b>' + dotLoja(p.loja) + EQ_NOME[p.loja] + '</b><span class="muted" style="font-size:12.5px">loja faturou ' + Rc0(p.fatLoja) + ' → ' + esc(p.faixaTxt) + '</span></div>' +
+        '<div style="font-size:13px;margin-top:4px">Base elegível: <b class="num">' + Rc(Math.max(0, p.base)) + '</b> <span class="muted">(vendido e pago na hora ' + Rc(p.vendido) + (p.fiadoRecebido ? ' + fiado recebido ' + Rc(p.fiadoRecebido) : '') + (p.devolucoes ? ' − trocas/devoluções ' + Rc(p.devolucoes) : '') + ')</span></div>' +
+        '<div style="font-size:13px">' + (!p.regra ? '<span style="color:var(--warn)">Sem regra de comissão vigente no PDV desta loja.</span>' : p.pct > 0 ? pctS(p.pct) + ' × ' + Rc(Math.max(0, p.base)) + ' = <b>' + Rc(p.comissao) + '</b>' : 'Faixa sem comissão: a loja ainda não destravou a primeira faixa paga.') +
+        (aberto && p.proxFaixa ? ' <span class="muted">· faltam ' + Rc0(p.proxFaixa.falta) + ' de faturamento da loja para ' + pctS(p.proxFaixa.pct) + '</span>' : '') + '</div></div>'; });
+    h += '<div class="muted" style="font-size:12px">Fiado ainda a receber não entra; entra no mês em que for pago.</div>';
+  } else if (l.regraPorLoja) {
     if (!l.porLoja.length) h += '<div class="fat-aviso">Não está ligada a nenhum vendedor das lojas. Ligue em Equipe e metas.</div>';
     l.porLoja.forEach(p => { const R = (F.regras.lojas || {})[p.loja] || { faixas: F.regras.faixas };
       h += '<div style="margin-bottom:6px"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><div><b>' + dotLoja(p.loja) + EQ_NOME[p.loja] + '</b> ' + (p.meta ? '<b class="num" style="font-size:17px">' + pctBr(p.ating) + '</b> <span class="muted">da meta</span>' : '<span style="color:var(--warn)">sem meta neste mês</span>') + '</div><div class="muted num" style="font-size:12.5px">vendeu ' + Rc(p.base) + (p.meta ? ' de ' + Rc(p.meta) : '') + '</div></div>' +
@@ -100,7 +110,7 @@ function eqCard(F, l) {
   // a conta
   h += eqLn('+', 'Salário', l.dias < 30 ? '(' + l.dias + ' de 30 dias)' : '', l.salarioMes);
   if (l.descFaltas) h += eqLn('−', 'Faltas', '(' + [l.faltas ? String(l.faltas).replace('.', ',') + ' dia(s)' : '', l.dsr ? String(l.dsr).replace('.', ',') + ' DSR' : ''].filter(Boolean).join(' + ') + ')', -l.descFaltas);
-  if (l.regraPorLoja) l.porLoja.filter(p => p.comissao).forEach(p => { h += eqLn('+', 'Comissão ' + EQ_NOME[p.loja], '(' + pctS(p.pct) + ' de ' + Rc(p.base) + ')', p.comissao); });
+  if (l.regraPorLoja) l.porLoja.filter(p => p.comissao).forEach(p => { h += eqLn('+', 'Comissão ' + EQ_NOME[p.loja], '(' + pctS(p.pct) + ' de ' + Rc(Math.max(0, p.base)) + ')', p.comissao); });
   else if (l.comissao) h += eqLn('+', 'Comissão', '(' + pctS(l.pctCom) + ' de ' + Rc(l.base) + ')', l.comissao);
   const del = (it) => aberto ? ' <button class="btn xs ghost" style="color:var(--crit)" data-a="eqDel" data-id="' + esc(l.id) + '" data-item="' + esc(it.id) + '">remover</button>' : '';
   l.bonus.forEach(b => { h += eqLn('+', 'Bônus: ' + esc(b.motivo) + del(b), ddmmaa(b.data), b.valor); });
@@ -120,7 +130,7 @@ function eqCard(F, l) {
   }
   // ações
   h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">';
-  if (aberto) h += '<button class="btn sm" data-a="eqItem" data-t="adiant" data-id="' + esc(l.id) + '">+ Adiantamento</button><button class="btn sm" data-a="eqItem" data-t="+" data-id="' + esc(l.id) + '">+ Bônus</button><button class="btn sm" data-a="eqItem" data-t="-" data-id="' + esc(l.id) + '">+ Desconto</button><button class="btn sm ghost" data-a="eqAjuste" data-id="' + esc(l.id) + '">Faltas, metas e impostos</button>';
+  if (aberto) h += '<button class="btn sm" data-a="eqItem" data-t="adiant" data-id="' + esc(l.id) + '">+ Adiantamento</button><button class="btn sm" data-a="eqItem" data-t="+" data-id="' + esc(l.id) + '">+ Bônus</button><button class="btn sm" data-a="eqItem" data-t="-" data-id="' + esc(l.id) + '">+ Desconto</button><button class="btn sm ghost" data-a="eqAjuste" data-id="' + esc(l.id) + '">' + (l.regraPdv ? 'Faltas e impostos' : 'Faltas, metas e impostos') + '</button>';
   else if (!l.pago) h += '<button class="btn sm good" data-a="eqPago" data-id="' + esc(l.id) + '">Marcar como pago</button>';
   else h += '<button class="btn sm ghost" data-a="eqDespago" data-id="' + esc(l.id) + '">Desfazer pagamento</button>';
   return h + '</div></div>';
@@ -138,10 +148,10 @@ function eqItem(id, tipo) {
 }
 function eqAjuste(id) {
   const F = eqF(); const l = F.linhas.find(x => x.id === id); if (!l) return;
-  const porLoja = l.regraPorLoja;
-  abrirModal('Faltas, metas e impostos · ' + esc(l.nome), '<form id="fAj"><div class="grid2"><div class="field"><label>Faltas no mês (dias)</label><input class="inp num" id="aF" inputmode="decimal" value="' + (l.faltas || '') + '" placeholder="0"></div>' +
+  const porLoja = l.regraPorLoja; const semMeta = !!l.regraPdv;
+  abrirModal((semMeta ? 'Faltas e impostos · ' : 'Faltas, metas e impostos · ') + esc(l.nome), '<form id="fAj"><div class="grid2"><div class="field"><label>Faltas no mês (dias)</label><input class="inp num" id="aF" inputmode="decimal" value="' + (l.faltas || '') + '" placeholder="0"></div>' +
     '<div class="field"><label>DSR perdido (dias)</label><input class="inp num" id="aD" inputmode="decimal" value="' + (l.dsr || '') + '" placeholder="0"><small class="muted">Um por semana com falta sem justificativa</small></div></div>' +
-    (porLoja ? '<div class="grid2">' + LOJAS_PDV.map(c => { const p = l.porLoja.find(x => x.loja === c); return '<div class="field"><label>Meta de ' + esc(mesLabel(F.comp)) + ' na ' + EQ_NOME[c] + ' (R$)</label><input class="inp num" data-meta="' + c + '" inputmode="decimal" value="' + (p && p.meta ? centsInp(p.meta) : '') + '" placeholder="' + (p ? 'sem meta' : 'não vende nesta loja') + '"></div>'; }).join('') + '</div><small class="muted">Em branco = meta padrão do cadastro.</small>'
+    (semMeta ? '' : porLoja ? '<div class="grid2">' + LOJAS_PDV.map(c => { const p = l.porLoja.find(x => x.loja === c); return '<div class="field"><label>Meta de ' + esc(mesLabel(F.comp)) + ' na ' + EQ_NOME[c] + ' (R$)</label><input class="inp num" data-meta="' + c + '" inputmode="decimal" value="' + (p && p.meta ? centsInp(p.meta) : '') + '" placeholder="' + (p ? 'sem meta' : 'não vende nesta loja') + '"></div>'; }).join('') + '</div><small class="muted">Em branco = meta padrão do cadastro.</small>'
       : '<div class="field"><label>Meta de ' + esc(mesLabel(F.comp)) + ' (R$)</label><input class="inp num" id="aM" inputmode="decimal" value="' + centsInp(l.meta) + '"><small class="muted">Em branco = meta padrão do cadastro</small></div>') +
     '<div class="grid2" style="margin-top:8px"><div class="field"><label>INSS (R$)</label><input class="inp num" id="aI" inputmode="decimal" value="' + (l.inssManual ? centsInp(l.inss) : '') + '" placeholder="' + centsInp(l.inssCalc) + ' (tabela)"></div>' +
     '<div class="field"><label>IRRF (R$)</label><input class="inp num" id="aR" inputmode="decimal" value="' + (l.irrfManual ? centsInp(l.irrf) : '') + '" placeholder="' + (l.irrfCalc ? centsInp(l.irrfCalc) : '0,00') + ' (tabela)"></div></div>' +
@@ -149,12 +159,12 @@ function eqAjuste(id) {
     '<div class="mf"><button type="button" class="btn" data-a="fechar">Cancelar</button><button class="btn pri">Salvar</button></div></form>', {
     classe: 'sm', onMount: el => { $('#fAj', el).onsubmit = async e => { e.preventDefault();
       const d = { faltas: $('#aF').value, dsr: $('#aD').value, inss: $('#aI').value, irrf: $('#aR').value };
-      if (!porLoja) d.meta = $('#aM').value;
+      if (!porLoja && !semMeta) d.meta = $('#aM').value;
       try {
         const r1 = MOTOR.acao('saveFolhaLanc', [F.comp, id, d]);
         if (r1.resultado && r1.resultado.ok === false) throw new Error(r1.resultado.errors.join(' '));
         const alt = Object.assign({}, r1.alteradas);
-        if (porLoja) { const metas = {}; $$('[data-meta]', el).forEach(i => { metas[i.dataset.meta] = i.value; });
+        if (porLoja && !semMeta) { const metas = {}; $$('[data-meta]', el).forEach(i => { metas[i.dataset.meta] = i.value; });
           const r2 = MOTOR.acao('saveFolhaMetas', [F.comp, id, metas]); if (r2.resultado && r2.resultado.ok === false) throw new Error(r2.resultado.errors.join(' ')); Object.assign(alt, r2.alteradas); }
         await eqSalvar({ resultado: { ok: true }, alteradas: alt }, 'Salvo.'); fecharModal();
       } catch (err) { $('#aErr').textContent = err.message; } }; }
@@ -172,11 +182,11 @@ function eqPagoModal(id) {
 function eqVendNome(F, code, user) { const u = ((F.usuariosLoja || {})[code] || []).find(x => x.user === user); return user ? esc(u ? u.nome : user) + ' <span class="muted" style="font-size:12px">(' + esc(user) + ')</span>' : '<span class="muted">não liga</span>'; }
 function eqMetaPadrao(e, c) { return e.metas && e.metas[c] != null ? e.metas[c] : c === e.loja ? e.meta || 0 : 0; }
 function eqCadastro(F) {
-  const porLoja = eqPorLoja(F.comp);
+  const porLoja = eqPorLoja(F.comp); const semMeta = porLoja;
   let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h3 style="margin:0">Equipe</h3><button class="btn sm pri" data-a="eqNovo">+ Funcionário</button></div>';
   if (!F.equipe.length) h += '<div class="empty">Ninguém cadastrado ainda.</div>';
   else h += '<div class="tbl-wrap" style="box-shadow:none"><table class="tbl static"><thead><tr><th>Nome</th><th>Loja</th><th class="r">Salário</th>' +
-    (porLoja ? LOJAS_PDV.map(c => '<th class="r">Meta padrão ' + EQ_NOME[c] + '</th><th class="r">Meta de ' + esc(mesLabel(F.comp)) + ' ' + EQ_NOME[c] + '</th>').join('') : '<th class="r">Meta padrão</th><th class="r">Meta de ' + esc(mesLabel(F.comp)) + '</th>') +
+    (semMeta ? '' : '<th class="r">Meta padrão</th><th class="r">Meta de ' + esc(mesLabel(F.comp)) + '</th>') +
     '<th>Vendedor na Bravus</th><th>Vendedor na Bravinhos</th><th>Situação</th><th></th></tr></thead><tbody>' +
     F.equipe.map(e => {
       const lin = F.linhas.find(l => l.id === e.id);
@@ -185,11 +195,10 @@ function eqCadastro(F) {
         if (F.fechado || !lin || !p) return '<td class="r num">' + (v ? Rc0(v) : '—') + '</td>';
         return '<td class="r"><input class="inp num" style="width:110px;text-align:right" data-metames="' + esc(e.id) + '" data-loja="' + c + '" inputmode="decimal" value="' + (v ? centsInp(v) : '') + '" placeholder="usar padrão"></td>'; };
       return '<tr><td class="desc"><b>' + esc(e.nome) + '</b><small>' + esc(e.cargo || '') + (e.comissiona ? '' : ' · sem comissão') + '</small></td><td>' + (e.loja ? dotLoja(e.loja) + EQ_NOME[e.loja] : '—') + '</td><td class="r num">' + Rc(e.salario) + '</td>' +
-        (porLoja ? LOJAS_PDV.map(c => '<td class="r num">' + (eqMetaPadrao(e, c) ? Rc0(eqMetaPadrao(e, c)) : '—') + '</td>' + mesCel(c)).join('')
-          : '<td class="r num">' + (e.meta ? Rc0(e.meta) : '—') + '</td><td class="r num">' + (lin && lin.meta ? Rc0(lin.meta) : '—') + '</td>') +
+        (semMeta ? '' : '<td class="r num">' + (e.meta ? Rc0(e.meta) : '—') + '</td><td class="r num">' + (lin && lin.meta ? Rc0(lin.meta) : '—') + '</td>') +
         '<td>' + eqVendNome(F, 'bravus', (e.vend || {}).bravus) + '</td><td>' + eqVendNome(F, 'bravinhos', (e.vend || {}).bravinhos) + '</td><td>' + sit + '</td><td class="acts"><button class="btn xs" data-a="eqEditar" data-id="' + esc(e.id) + '">Editar</button></td></tr>';
     }).join('') + '</tbody></table></div>';
-  return h + '<p class="muted" style="font-size:12.5px;margin-top:10px">A meta do mês vale só para ' + esc(mesLabel(F.comp)) + '; em branco, usa a meta padrão. O vendedor de cada loja é o usuário que aparece como vendedor responsável nas vendas — é por ele que o sistema soma as vendas da pessoa em cada loja.</p></div>';
+  return h + '<p class="muted" style="font-size:12.5px;margin-top:10px">' + (semMeta ? 'Desde dezembro de 2026 a comissão não usa meta individual: a faixa é destravada pelo faturamento da loja, conforme a regra do PDV.' : 'A meta do mês vale só para ' + esc(mesLabel(F.comp)) + '; em branco, usa a meta padrão.') + ' O vendedor de cada loja é o usuário que aparece como vendedor responsável nas vendas — é por ele que o sistema soma as vendas da pessoa em cada loja.</p></div>';
 }
 function eqEmpModal(e) {
   const F = eqF(); const novo = !e;
@@ -200,14 +209,14 @@ function eqEmpModal(e) {
     '<div class="field"><label>Nome</label><input class="inp" id="eN" maxlength="40" required value="' + esc(e.nome) + '"></div><div class="field"><label>Cargo</label><input class="inp" id="eC" maxlength="30" value="' + esc(e.cargo || '') + '"></div>' +
     '<div class="field"><label>Loja onde trabalha</label><select class="inp" id="eL"><option value="">—</option>' + LOJAS_PDV.map(c => '<option value="' + c + '"' + (e.loja === c ? ' selected' : '') + '>' + EQ_NOME[c] + '</option>').join('') + '</select></div>' +
     '<div class="field"><label>Salário na carteira (R$)</label><input class="inp num" id="eS" inputmode="decimal" required value="' + centsInp(e.salario) + '"></div>' +
-    LOJAS_PDV.map(c => '<div class="field"><label>Meta mensal padrão na ' + EQ_NOME[c] + ' (R$)</label><input class="inp num" data-mp="' + c + '" inputmode="decimal" value="' + centsInp(eqMetaPadrao(e, c)) + '" placeholder="sem meta"></div>').join('') +
+
     '<div class="field"><label>Vendedor na Bravus</label>' + opt('bravus') + '</div><div class="field"><label>Vendedor na Bravinhos</label>' + opt('bravinhos') + '</div>' +
     '<div class="field"><label>Recebe comissão?</label><select class="inp" id="eCo"><option value="1"' + (e.comissiona ? ' selected' : '') + '>Sim</option><option value="0"' + (!e.comissiona ? ' selected' : '') + '>Não</option></select></div>' +
     '<div class="field"><label>Dependentes para o IRRF</label><input class="inp num" id="eDp" inputmode="numeric" value="' + (e.dependentes || 0) + '"></div>' +
     '<div class="field"><label>Admissão</label><input class="inp" type="date" id="eA" value="' + esc(e.admissao || '') + '"></div><div class="field"><label>Desligamento</label><input class="inp" type="date" id="eD" value="' + esc(e.desligamento || '') + '"></div>' +
     '<div class="field"><label>Situação</label><select class="inp" id="eAt"><option value="1"' + (e.ativo !== false ? ' selected' : '') + '>Ativo</option><option value="0"' + (e.ativo === false ? ' selected' : '') + '>Inativo</option></select></div></div>' +
     '<div class="err" id="eErr"></div><div class="mf"><button type="button" class="btn" data-a="fechar">Cancelar</button><button class="btn pri">Salvar</button></div></form>', {
-    onMount: el => { $('#fEm', el).onsubmit = ev => { ev.preventDefault(); const metas = {}; $$('[data-mp]', el).forEach(i => { metas[i.dataset.mp] = i.value; });
+    onMount: el => { $('#fEm', el).onsubmit = ev => { ev.preventDefault(); const metas = Object.assign({}, e.metas || {}); Object.keys(metas).forEach(k => { metas[k] = valorInput(metas[k] / 100); });
       eqAcaoModal('saveEquipe', [{ id: e.id, nome: $('#eN').value, cargo: $('#eC').value, loja: $('#eL').value, salario: $('#eS').value, metas, comissiona: $('#eCo').value === '1',
         vend: { bravus: $('#eV_bravus').value, bravinhos: $('#eV_bravinhos').value }, admissao: $('#eA').value, desligamento: $('#eD').value, dependentes: $('#eDp').value, ativo: $('#eAt').value === '1' }], 'Cadastro salvo.', $('#eErr')); }; }
   });
@@ -252,14 +261,19 @@ function eqRegrasTab(F) {
   const porLoja = eqPorLoja(F.comp);
   const lista = fx => fx.map((f, i) => { const nx = fx[i + 1]; return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px"><span>' + (nx ? 'De ' + f.de + '% até abaixo de ' + nx.de + '% da meta' : f.de + '% da meta ou mais') + '</span><b class="num">' + pctS(f.pct) + '</b></div>'; }).join('');
   let h = '<div class="cards">';
-  if (porLoja) h += LOJAS_PDV.map(c => { const R = (F.regras.lojas || {})[c] || { minimo: 0, faixas: F.regras.faixas };
-    return '<div class="card c6"><h3>' + dotLoja(c) + 'Comissão na ' + EQ_NOME[c] + '</h3><div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span>Faturamento mínimo da loja no mês para liberar a comissão</span><b class="num">' + (R.minimo ? Rc(R.minimo) : 'sem mínimo') + '</b></div>' +
-      '<p class="muted" style="font-size:12.5px;margin:8px 0 4px">Liberada a comissão, a faixa sai do quanto a pessoa atingiu da própria meta nesta loja e vale sobre <b>tudo</b> o que ela vendeu aqui no mês.</p>' + lista(R.faixas) + '</div>'; }).join('');
-  else h += '<div class="card c6"><h3>Comissão pelo % da meta (regra do Wilma)</h3><p class="muted" style="font-size:12.5px">Meses antes de dezembro de 2026: meta única, vendas das duas lojas somadas. Atingiu a faixa, a comissão vale sobre todo o valor vendido no mês.</p>' + lista(F.regras.faixas) + '</div>';
-  h += '</div><div style="margin:10px 0 16px"><button class="btn sm" data-a="eqRegras">Alterar regras por loja</button></div>';
+  if (porLoja) { const regra = {}; F.linhas.forEach(l => (l.porLoja || []).forEach(p => { if (p.regra && !regra[p.loja]) regra[p.loja] = p; }));
+    h += LOJAS_PDV.map(c => { const p = regra[c];
+      if (!p) return '<div class="card c6"><h3>' + dotLoja(c) + EQ_NOME[c] + '</h3><p class="muted">Sem regra vigente no PDV ou ninguém da equipe ligado a esta loja.</p></div>';
+      const fx = p.regra.faixas;
+      return '<div class="card c6"><h3>' + dotLoja(c) + 'Comissão na ' + EQ_NOME[c] + ' <span class="muted" style="font-size:12px;font-weight:400">regra ' + esc(p.regra.id) + ' do PDV</span></h3>' +
+        '<p class="muted" style="font-size:12.5px;margin:0 0 6px">O faturamento total da loja no mês destrava a faixa; o % vale sobre a base elegível de cada pessoa na loja.</p>' +
+        fx.map((f, i) => '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px;' + (i === p.faixa ? 'font-weight:700' : '') + '"><span>Loja faturando ' + (f.ate == null ? Rc0(f.de) + ' ou mais' : 'de ' + Rc(f.de) + ' até ' + Rc(f.ate)) + (i === p.faixa ? ' ← este mês' : '') + '</span><b class="num">' + pctS(f.pct) + '</b></div>').join('') +
+        '<p class="muted" style="font-size:12px;margin-top:6px">Para mudar as faixas, altere a regra de comissão no sistema (PDV) da loja; o BRV360 lê a regra vigente na próxima sincronização.</p></div>'; }).join(''); }
+  h += '</div>';
   h += '<div class="cards"><div class="card c12"><h3>Como o sistema calcula</h3>' + [
-    ['Base da comissão', 'vendas como vendedora responsável em cada loja; fiado só quando pago; menos trocas e devoluções do mês'],
-    ['Faturamento da loja', 'mesma regra, somando todas as vendas da loja no mês (com ou sem vendedor); é o que libera a comissão'],
+    ['Base elegível', 'o que a pessoa vendeu como vendedora responsável em cada loja e já foi recebido: parte paga na hora + fiado quando é pago, menos trocas e devoluções do mês; fiado a receber não entra'],
+    ['Faixa', 'destravada pelo faturamento total da loja no mês, nas faixas da regra de comissão do PDV da loja; o faturamento da loja não é base de pagamento'],
+    ['Comissão', '% da faixa destravada × base elegível da pessoa, em cada loja separadamente'],
     ['Salário do mês', 'mês de 30 dias; quem entra ou sai no meio do mês recebe os dias trabalhados'],
     ['Faltas e DSR', 'cada dia = salário ÷ 30'], ['INSS e IRRF', 'sobre o salário bruto (salário + comissão + bônus − faltas)'],
     ['Total a pagar', 'bruto − INSS − IRRF − adiantamentos − outros descontos']].map(([a, b]) => '<div style="display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><b>' + a + '</b><span class="muted" style="text-align:right">' + b + '</span></div>').join('') + '</div></div>';
