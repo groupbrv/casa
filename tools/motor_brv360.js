@@ -118,3 +118,28 @@ function saveFolhaMetas(token, comp, id, metas) {
     return { ok: true };
   });
 }
+/** Cadastro de funcionário (como no Wilma) + meta padrão por loja: d.metas = { bravus: 'R$', bravinhos: 'R$' }. */
+function saveEquipe(token, d) {
+  const me = guard_(token);
+  const errors = [];
+  const nome = str_(d && d.nome).slice(0, 40); if (!nome) errors.push('Informe o nome.');
+  const salario = centsIn_(d.salario); if (salario === null || isNaN(salario) || salario <= 0) errors.push('Informe o salário (carteira).');
+  const metas = {};
+  ['bravus', 'bravinhos'].forEach(function (code) { const v = centsIn_(d.metas && d.metas[code]); if (v === null) return; if (isNaN(v) || v < 0) errors.push('Meta padrão da ' + (code === 'bravus' ? 'Bravus' : 'Bravinhos') + ' inválida.'); else metas[code] = v; });
+  if (d.admissao && !dataOk_(d.admissao)) errors.push('Data de admissão inválida.');
+  if (d.desligamento && !dataOk_(d.desligamento)) errors.push('Data de desligamento inválida.');
+  if (d.admissao && d.desligamento && d.desligamento < d.admissao) errors.push('O desligamento não pode ser antes da admissão.');
+  const dep = Math.max(0, Math.min(20, Number(d.dependentes) || 0));
+  if (errors.length) return { ok: false, errors: errors };
+  return withLock_(function () {
+    const L = equipe_(); const i = d.id ? L.findIndex(function (x) { return x.id === d.id; }) : -1;
+    const row = i >= 0 ? L[i] : { id: 'F' + Date.now().toString(36), criadoEm: Date.now() };
+    const loja = str_(d.loja);
+    Object.assign(row, { nome: nome, cargo: str_(d.cargo).slice(0, 30), loja: loja, salario: salario, metas: metas, meta: metas[loja] || 0, admissao: str_(d.admissao), desligamento: str_(d.desligamento),
+      dependentes: dep, comissiona: d.comissiona !== false, ativo: d.ativo !== false, vend: { bravus: str_(d.vend && d.vend.bravus).toLowerCase(), bravinhos: str_(d.vend && d.vend.bravinhos).toLowerCase() } });
+    if (i >= 0) L[i] = row; else L.push(row);
+    pput_('WILMA_EQUIPE', L);
+    __me = me; hist_(i >= 0 ? 'Funcionário alterado' : 'Funcionário incluído', nome);
+    return { ok: true, id: row.id };
+  });
+}
