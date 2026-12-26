@@ -95,7 +95,7 @@ function metasPainel(ano) {
   const IT = emp.length && pes.length ? mpSoma(sel, P) : null;
   const optN = f.tipo === 'ano' ? '' : '<select class="inp" style="width:auto" data-mp="n">' + (f.tipo === 'mes' ? Array.from({ length: 12 }, (_, i) => '<option value="' + (i + 1) + '"' + (mpN(f) === i + 1 ? ' selected' : '') + '>' + mesTitulo(ano + '-' + String(i + 1).padStart(2, '0')) + '</option>').join('')
     : Array.from({ length: f.tipo === 'trimestre' ? 4 : 2 }, (_, i) => '<option value="' + (f.tipo === 'trimestre' ? i * 3 + 1 : i * 6 + 1) + '"' + (mpN(f) === i + 1 ? ' selected' : '') + '>' + (i + 1) + 'º ' + f.tipo + '</option>').join('')) + '</select>';
-  const s = (k, ops) => '<select class="inp" style="width:auto" data-mp="' + k + '">' + ops.map(([v, t]) => '<option value="' + v + '"' + (f[k] === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>';
+  const s = (k, ops) => '<select class="inp" style="width:auto;min-width:0" data-mp="' + k + '">' + ops.map(([v, t]) => '<option value="' + v + '"' + (f[k] === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select>';
   const filtros = '<div class="filters" style="flex-wrap:wrap;gap:8px"><span class="lbl">Empresa</span>' + s('emp', [['todas', 'Todas'], ...F.filter(x => x.tipo === 'empresa').map(x => [x.k, x.nome]), ['nenhuma', 'Nenhuma']]) +
     '<span class="lbl">Pessoa</span>' + s('pes', [['todas', 'Todas'], ...F.filter(x => x.tipo === 'pessoa').map(x => [x.k, x.nome]), ['nenhuma', 'Nenhuma']]) +
     '<span class="lbl">Período</span>' + s('tipo', [['mes', 'Mês'], ['trimestre', 'Trimestre'], ['semestre', 'Semestre'], ['ano', 'Ano']]) + optN +
@@ -115,10 +115,11 @@ function metasPainel(ano) {
     '<div style="display:grid;grid-template-columns:repeat(12,1fr);gap:6px;font-size:11px;text-align:center" class="muted">' + serie.map(x => '<span>' + mesLabel(x.mk).slice(0, 3) + '</span>').join('') + '</div></div>';
   const IG = IT || IE || IP;
   return '<div class="card" style="margin:6px 0 18px"><h3 style="margin-bottom:4px">Painel de metas · ' + esc(P.nome) + '</h3><p class="muted" style="margin:0 0 10px;font-size:12.5px">' +
-    (IG ? (IG.passou === 0 ? 'Período ainda não começou: projeção aparece com o primeiro dia de resultado.' : IG.passou >= IG.total ? 'Período encerrado.' : IG.passou + ' de ' + IG.total + ' dias decorridos; projeção pelo ritmo atual.') : '') +
+    (IG ? (IG.passou === 0 ? 'Período ainda não começou: realizado e projeção aparecem com o primeiro dia de resultado.' : IG.passou >= IG.total ? 'Período encerrado.' : IG.passou + ' de ' + IG.total + ' dias decorridos; projeção pelo ritmo atual.') : '') +
     ' Faturamento empresarial e renda pessoal são acompanhados separadamente e só se somam no total geral.</p>' + filtros +
-    '<div class="kpis" style="margin-top:10px">' + kpiCard('Faturamento empresarial', IE, emp.map(e => e.x.nome).join(' + ')) + kpiCard('Renda pessoal', IP, pes.map(e => e.x.nome).join(' + ')) + kpiCard('Total geral', IT, 'sem duplicidade') + '</div>' +
-    tbl + graf + '</div>';
+    mpAtingimento(sel, IE, IP, IT, P, F) + mpMensal(sel, ano, F) +
+    '<div class="kpis" style="margin-top:14px">' + kpiCard('Faturamento empresarial', IE, emp.map(e => e.x.nome).join(' + ')) + kpiCard('Renda pessoal', IP, pes.map(e => e.x.nome).join(' + ')) + kpiCard('Total geral', IT, 'sem duplicidade') + '</div>' +
+    '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Ver tabela com todos os indicadores</summary><div style="margin-top:8px">' + tbl + '</div></details></div>';
 }
 
 /* ---------- edição (grava no banco) ---------- */
@@ -192,3 +193,97 @@ function metasResumoDash() {
 }
 const mpPainelHtml = PAGES.painel.html;
 PAGES.painel.html = function () { const h = mpPainelHtml.apply(this, arguments); return S.esp === 'todos' ? h + metasResumoDash() : h; };
+
+/* ---------- visão de atingimento do plano (gráficos) ---------- */
+// Cores por fonte: categórica fixa (validada para daltonismo nos pares adjacentes); status reservados a acima/atenção/abaixo.
+const MP_COR = { bravus: '#257de0', bravinhos: '#f47230', hub: '#00b894' }; const MP_COR_PESSOA = ['#f2a600', '#ee7fac', '#6a4ce2'];
+function mpCor(x, F) { if (MP_COR[x.k]) return MP_COR[x.k]; const ps = F.filter(f => f.tipo === 'pessoa'); return MP_COR_PESSOA[Math.max(0, ps.findIndex(p => p.k === x.k)) % MP_COR_PESSOA.length]; }
+const mpPct = (v, c = 0) => v == null ? '—' : (Math.round(v * 100 * 10 ** c) / 10 ** c).toLocaleString('pt-BR') + '%';
+function mpStatus(I) {
+  if (I.meta == null) return { k: 'na', t: 'Sem meta', ic: '○', cor: 'var(--muted)', bg: 'var(--line)' };
+  if (!I.passou) return { k: 'ag', t: 'Aguardando início', ic: '◷', cor: 'var(--muted)', bg: 'var(--line)' };
+  const r = I.proj != null && I.meta ? I.proj / I.meta : 0;
+  if (r >= 1) return { k: 'ok', t: 'Acima do plano', ic: '▲', cor: 'var(--good)', bg: 'var(--good-soft)' };
+  if (r >= 0.9) return { k: 'at', t: 'Atenção', ic: '●', cor: 'var(--warn)', bg: 'var(--warn-soft)' };
+  return { k: 'ab', t: 'Abaixo do plano', ic: '▼', cor: 'var(--crit)', bg: 'var(--crit-soft)' };
+}
+const mpChip = s => '<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:' + s.bg + ';color:' + s.cor + '"><span aria-hidden="true">' + s.ic + '</span>' + s.t + '</span>';
+// barra-bala: trilho = meta (100%), preenchido = realizado, fantasma = projeção, traço = ritmo esperado até hoje
+function mpBala(I, cor, alto) {
+  const h = alto || 14; const esc_ = Math.max(1, I.meta || 1, I.proj || 0, I.real || 0); const w = v => Math.max(0, Math.min(100, (v || 0) / esc_ * 100));
+  const ritmo = I.meta && I.passou ? I.meta * I.passou / I.total : null;
+  const tip = 'Meta ' + (I.meta != null ? brl0(I.meta) : '—') + ' · Realizado ' + (I.real != null ? brl0(I.real) : '—') + ' (' + mpPct(I.pct) + ')' + (I.proj != null ? ' · Projeção ' + brl0(I.proj) + ' (' + mpPct(I.meta ? I.proj / I.meta : null) + ')' : '') + (ritmo != null ? ' · Esperado até hoje ' + brl0(ritmo) : '');
+  return '<div data-tip="' + esc(tip) + '" style="position:relative;height:' + (h + 10) + 'px;padding:5px 0;cursor:default">' +
+    '<div style="position:absolute;left:0;top:5px;height:' + h + 'px;width:' + w(I.meta) + '%;background:var(--chart-track);border-radius:4px"></div>' +
+    (I.proj != null ? '<div style="position:absolute;left:0;top:5px;height:' + h + 'px;width:' + w(I.proj) + '%;border-radius:4px;background:repeating-linear-gradient(45deg,' + cor + '33 0 4px,' + cor + '14 4px 8px);border:1px dashed ' + cor + '88"></div>' : '') +
+    '<div style="position:absolute;left:0;top:5px;height:' + h + 'px;width:' + w(I.real) + '%;background:' + cor + ';border-radius:4px"></div>' +
+    (ritmo != null ? '<div title="esperado até hoje" style="position:absolute;top:1px;height:' + (h + 8) + 'px;left:' + w(ritmo) + '%;border-left:2px dotted var(--ink,#1B2A4A)"></div>' : '') +
+    (I.meta ? '<div style="position:absolute;top:0;height:' + (h + 10) + 'px;left:calc(' + w(I.meta) + '% - 1px);border-left:2px solid var(--navy)"></div>' : '') + '</div>';
+}
+function mpTile(rot, val, sub, extra) { return '<div style="min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#fff"><div class="muted" style="font-size:12.5px">' + rot + '</div><div class="num" style="font-size:24px;font-weight:800;margin:4px 0 2px;letter-spacing:-.02em">' + val + '</div><div class="muted" style="font-size:12.5px">' + sub + '</div>' + (extra || '') + '</div>'; }
+function mpAtingimento(sel, IE, IP, IT, P, F) {
+  const IG = IT || IE || IP; if (!IG) return '';
+  const st = mpStatus(IG); const corG = 'var(--navy)';
+  const ritmoAtual = IG.passou && IG.real != null ? IG.real / IG.passou : null;
+  const titulo = IT ? 'Total geral (empresas + renda pessoal)' : IE ? 'Faturamento empresarial' : 'Renda pessoal';
+  let h = '<div style="display:grid;grid-template-columns:minmax(260px,1.1fr) 2fr;gap:18px;align-items:stretch;margin:14px 0 6px" class="mp-hero">' +
+    '<div style="padding:18px;border-radius:14px;background:var(--navy);color:#fff"><div style="opacity:.8;font-size:13px">Atingimento do plano · ' + esc(P.nome) + '</div><div style="font-size:12px;opacity:.65">' + titulo + '</div>' +
+    '<div class="num" style="font-size:44px;font-weight:800;line-height:1.1;margin:10px 0 2px">' + mpPct(IG.pct, 1) + '</div><div style="font-size:13px;opacity:.85">' + (IG.real != null ? brl0(IG.real) : 'R$ 0') + ' de ' + brl0(IG.meta || 0) + '</div>' +
+    '<div style="margin-top:12px;background:rgba(255,255,255,.12);border-radius:6px;height:10px;position:relative;overflow:hidden"><i style="position:absolute;left:0;top:0;bottom:0;width:' + Math.min(100, (IG.pct || 0) * 100) + '%;background:#fff;border-radius:6px"></i></div>' +
+    '<div style="margin-top:12px">' + mpChip(st) + '</div></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">' +
+    mpTile('Falta para o plano', IG.falta != null ? brl0(IG.falta) : '—', IG.meta ? mpPct(1 - Math.min(1, IG.pct || 0), 1) + ' do plano ainda por realizar' : '') +
+    mpTile('Projeção de fechamento', IG.proj != null ? brl0(IG.proj) : '—', IG.proj != null && IG.meta ? mpPct(IG.proj / IG.meta, 1) + ' do plano no ritmo atual' : 'aparece com o primeiro dia de resultado') +
+    mpTile('Média diária necessária', IG.mediaNec != null ? brl0(IG.mediaNec) : '—', IG.restDias ? IG.restDias + ' dia(s) restantes' + (ritmoAtual != null ? ' · ritmo atual ' + brl0(ritmoAtual) + '/dia' : '') : 'período encerrado') +
+    mpTile('Tempo decorrido', mpPct(IG.total ? IG.passou / IG.total : 0, 0), IG.passou + ' de ' + IG.total + ' dias do período') +
+    '</div></div>';
+  // por fonte
+  const linhas = sel.map(s => { const st2 = mpStatus(s.I); const cor = mpCor(s.x, F);
+    return '<div style="display:grid;grid-template-columns:170px 1fr 230px;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)">' +
+      '<div><div style="font-weight:700"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + cor + ';margin-right:6px"></i>' + esc(s.x.nome) + '</div><div class="muted" style="font-size:12px">' + (s.x.tipo === 'pessoa' ? 'Renda pessoal' : 'Empresa') + '</div></div>' +
+      mpBala(s.I, cor) +
+      '<div style="text-align:right"><div class="num" style="font-weight:700">' + (s.I.real != null ? brl0(s.I.real) : 'R$ 0') + ' <span class="muted" style="font-weight:400">/ ' + (s.I.meta != null ? brl0(s.I.meta) : '—') + '</span></div>' +
+      '<div style="font-size:12px;margin:2px 0 4px" class="muted">' + mpPct(s.I.pct) + ' atingido · falta ' + (s.I.falta != null ? brl0(s.I.falta) : '—') + (s.I.proj != null && s.I.meta ? ' · proj. ' + mpPct(s.I.proj / s.I.meta) : '') + '</div>' + mpChip(st2) + '</div></div>'; }).join('');
+  h += '<div style="margin-top:18px"><h4 style="margin:0 0 2px">Atingimento por fonte de faturamento</h4><div class="muted" style="font-size:12.5px;margin-bottom:4px">Barra cheia = realizado · listrada = projeção de fechamento · linha escura = meta · pontilhado = esperado até hoje. Passe o mouse para ver os valores.</div>' + linhas + '</div>';
+  // desvio projetado x plano (quem sobressai / quem falha)
+  const desv = sel.filter(s => s.I.meta).map(s => ({ s, d: s.I.proj != null ? s.I.proj - s.I.meta : null }));
+  if (desv.some(x => x.d != null)) {
+    const m = Math.max(1, ...desv.map(x => Math.abs(x.d || 0)));
+    h += '<div style="margin-top:18px"><h4 style="margin:0 0 6px">Desvio projetado em relação ao plano</h4>' + desv.sort((a, b) => (b.d || 0) - (a.d || 0)).map(({ s, d }) => {
+      const pos = (d || 0) >= 0; const w = Math.abs(d || 0) / m * 50;
+      return '<div style="display:grid;grid-template-columns:170px 1fr 150px;gap:14px;align-items:center;padding:5px 0"><span>' + esc(s.x.nome) + '</span><div style="position:relative;height:16px;background:linear-gradient(90deg,transparent calc(50% - 1px),#c9d1dc calc(50% - 1px),#c9d1dc calc(50% + 1px),transparent calc(50% + 1px))">' +
+        (d != null ? '<i data-tip="' + esc(s.x.nome + ': ' + (pos ? '+' : '−') + brl0(Math.abs(d)) + ' em relação à meta') + '" style="position:absolute;top:2px;height:12px;border-radius:4px;' + (pos ? 'left:50%;background:#257de0' : 'right:50%;background:#ec4647') + ';width:' + w + '%"></i>' : '') + '</div>' +
+        '<span class="num" style="text-align:right;font-weight:600">' + (d == null ? '<span class="muted">sem projeção</span>' : (pos ? '▲ +' : '▼ −') + brl0(Math.abs(d))) + '</span></div>'; }).join('') +
+      '<div class="muted" style="font-size:12px">À direita: projeta fechar acima da meta · à esquerda: abaixo.</div></div>';
+  }
+  // composição: meta x realizado por fonte (100%)
+  const comp = (rot, val) => { const tot = soma(sel.map(s => val(s) || 0)); if (!tot) return '<div style="display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin:6px 0"><span class="muted" style="font-size:12.5px">' + rot + '</span><span class="muted" style="font-size:12.5px">sem valores ainda</span></div>';
+    return '<div style="display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin:6px 0"><span class="muted" style="font-size:12.5px">' + rot + '</span><div style="display:flex;gap:2px;height:22px">' + sel.map(s => { const v = val(s) || 0; if (!v) return ''; const p = v / tot;
+      return '<div data-tip="' + esc(s.x.nome + ': ' + brl0(v) + ' (' + mpPct(p, 1) + ')') + '" style="flex:' + p + ';background:' + mpCor(s.x, F) + ';border-radius:4px;color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap">' + (p >= 0.08 ? esc(s.x.nome) + ' ' + mpPct(p) : '') + '</div>'; }).join('') + '</div></div>'; };
+  h += '<div style="margin-top:18px"><h4 style="margin:0 0 4px">Participação de cada fonte</h4>' + comp('Na meta', s => s.I.meta) + comp('No realizado', s => s.I.real) + '</div>';
+  return h;
+}
+// gráfico mensal: realizado empilhado por fonte + marcador da meta
+function mpMensal(sel, ano, F) {
+  const meses = MP.periodo('ano', ano).meses;
+  const dados = meses.map(mk => ({ mk, meta: soma(sel.map(s => MP.metaMes(s.x, mk) || 0)), partes: sel.map(s => ({ s, v: MP.realMes(s.x, mk) || 0 })) }));
+  const max = Math.max(1, ...dados.map(d => Math.max(d.meta, soma(d.partes.map(p => p.v))))) * 1.08;
+  const H = 180;
+  const col = d => { const real = soma(d.partes.map(p => p.v));
+    const tip = mesTitulo(d.mk) + ' · meta ' + brl0(d.meta) + ' · realizado ' + brl0(real) + (d.meta ? ' (' + mpPct(real / d.meta) + ')' : '') + d.partes.filter(p => p.v).map(p => ' · ' + p.s.x.nome + ' ' + brl0(p.v)).join('');
+    return '<div data-tip="' + esc(tip) + '" style="position:relative;height:' + H + 'px;display:flex;flex-direction:column-reverse;align-items:center;cursor:default">' +
+      '<div style="width:60%;display:flex;flex-direction:column-reverse;gap:2px">' + d.partes.filter(p => p.v).map(p => '<i style="display:block;height:' + (p.v / max * H) + 'px;background:' + mpCor(p.s.x, F) + ';border-radius:2px"></i>').join('') + '</div>' +
+      (d.meta ? '<div style="position:absolute;left:8%;right:8%;bottom:' + (d.meta / max * H) + 'px;border-top:2px solid var(--navy)"></div>' : '') + '</div>'; };
+  return '<div class="card" style="margin-top:14px;box-shadow:none;border:1px solid var(--line)"><h3 style="margin-bottom:2px">Meta × realizado por mês · ' + ano + '</h3><div class="muted" style="font-size:12.5px;margin-bottom:10px">Colunas = realizado por fonte · linha escura = meta do mês</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;margin-bottom:8px">' + sel.map(s => '<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + mpCor(s.x, F) + ';margin-right:5px"></i>' + esc(s.x.nome) + '</span>').join('') + '<span><i style="display:inline-block;width:14px;border-top:2px solid var(--navy);vertical-align:middle;margin-right:5px"></i>Meta</span></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(12,1fr);gap:4px;border-bottom:1px solid var(--line)">' + dados.map(col).join('') + '</div>' +
+    '<div style="display:grid;grid-template-columns:repeat(12,1fr);gap:4px;font-size:11px;text-align:center;margin-top:4px" class="muted">' + dados.map(d => '<span>' + mesLabel(d.mk).slice(0, 3) + '<br>' + (d.meta ? Math.round(d.meta / 1000) + ' mil' : '') + '</span>').join('') + '</div></div>';
+}
+// dica ao passar o mouse
+(function () {
+  let tip = null;
+  document.addEventListener('mouseover', ev => { const t = ev.target.closest && ev.target.closest('[data-tip]'); if (!t) { if (tip) tip.style.display = 'none'; return; }
+    if (!tip) { tip = document.createElement('div'); tip.setAttribute('role', 'tooltip'); tip.style.cssText = 'position:fixed;z-index:9999;max-width:320px;padding:8px 10px;border-radius:8px;background:#1B2A4A;color:#fff;font-size:12.5px;line-height:1.45;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.18)'; document.body.appendChild(tip); }
+    tip.textContent = t.dataset.tip; tip.style.display = 'block'; });
+  document.addEventListener('mousemove', ev => { if (tip && tip.style.display === 'block') { tip.style.left = Math.min(innerWidth - 330, ev.clientX + 14) + 'px'; tip.style.top = (ev.clientY + 16) + 'px'; } });
+})();

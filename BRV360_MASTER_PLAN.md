@@ -49,6 +49,7 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] Painel de metas na aba Metas de faturamento: filtros por empresa, pessoa, mês, trimestre, semestre e ano; meta, realizado, %, falta, projeção, média diária necessária, barra e comparativo mensal; faturamento empresarial e renda pessoal só se somam no total geral
 - [x] Edição mensal grava no banco e recalcula trimestre, semestre e ano; lançamento mensal do realizado; resumo do mês no Dashboard da Visão geral
 - [x] `faturamento_realizado` nos testes de segurança e no backup diário
+- [x] Visão de atingimento do plano (gráficos): % atingido, falta em R$ e %, projeção, média diária necessária, atingimento por fonte (realizado, projeção, meta e ritmo esperado), desvio projetado por fonte, participação de cada fonte e meta × realizado por mês
 
 ## Ajustes pedidos em 25/12/2026 (noite)
 - [x] Tudo de "Pagamento da equipe" do Wilma conferido com o Wilma ao vivo (idêntico ao backup): equipe, folhas de nov e dez já estavam; fichas cadastrais importadas (`db/09`, só administradores; dados fora do repositório)

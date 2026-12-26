@@ -379,3 +379,4 @@ label.chip{cursor:pointer}
 .vd-chart{overflow:hidden}
 .vd-chart .col:nth-last-child(-n+4) .tip{left:auto;right:0;transform:none}
 .modal.lg{width:min(1040px,calc(100vw - 32px))}
+@media (max-width:900px){.mp-hero{grid-template-columns:1fr !important}}
