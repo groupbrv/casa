@@ -19,7 +19,7 @@ declare
   res text[] := '{}';   -- resultados guardados em variável: sobrevivem ao "desfazer" de cada bloco
 begin
   -- ---------- 1) Visitante sem login (anon) ----------
-  foreach t in array array['lancamentos','perfis','convites','espacos','auditoria','metas_faturamento','v_lancamentos','pdv_linhas','pdv_sincronizacoes','sync_config','parametros','equipe_dados'] loop
+  foreach t in array array['lancamentos','perfis','convites','espacos','auditoria','metas_faturamento','v_lancamentos','pdv_linhas','pdv_sincronizacoes','sync_config','parametros','equipe_dados','patrimonio_itens','patrimonio_historico','orcamentos'] loop
     begin
       execute 'set local role anon';
       execute format('select count(*) from public.%I', t) into n;
@@ -140,6 +140,10 @@ begin
     begin insert into public.metas_faturamento (espaco_id, horizonte, periodo_inicio, valor) values (bravus, 'mes', '2099-05-01', 100);
       res := res || array['leitor grava meta', 'FALHA: conseguiu'];
     exception when others then res := res || array['leitor grava meta', 'OK (bloqueado)']; end;
+    begin insert into public.orcamentos (espaco_id, categoria_id, valor_mensal, inicio)
+      select espaco_id, id, 100, '2099-05-01' from public.cadastros where tipo = 'categoria' and espaco_id = bravus limit 1;
+      res := res || array['leitor grava orçamento', case when found then 'FALHA: conseguiu' else 'OK (sem categoria para testar)' end];
+    exception when others then res := res || array['leitor grava orçamento', 'OK (bloqueado)']; end;
     raise exception using message = '__DESFAZ__';
   exception when others then
     if sqlerrm <> '__DESFAZ__' then res := res || array['bloco do leitor', 'ERRO no teste: ' || sqlerrm]; end if;
