@@ -19,7 +19,7 @@ declare
   res text[] := '{}';   -- resultados guardados em variável: sobrevivem ao "desfazer" de cada bloco
 begin
   -- ---------- 1) Visitante sem login (anon) ----------
-  foreach t in array array['lancamentos','perfis','convites','espacos','auditoria','metas_faturamento','v_lancamentos','pdv_linhas','pdv_sincronizacoes','sync_config','parametros','equipe_dados','patrimonio_itens','patrimonio_historico','orcamentos','faturamento_realizado'] loop
+  foreach t in array array['lancamentos','perfis','convites','espacos','auditoria','metas_faturamento','v_lancamentos','pdv_linhas','pdv_sincronizacoes','sync_config','parametros','equipe_dados','patrimonio_itens','patrimonio_historico','orcamentos','faturamento_realizado','objetivos','objetivo_acoes'] loop
     begin
       execute 'set local role anon';
       execute format('select count(*) from public.%I', t) into n;

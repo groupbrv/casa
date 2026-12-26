@@ -43,6 +43,13 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] Tela Patrimônio e reserva: patrimônio líquido, ativos, dívidas, reserva, meses de segurança, evolução; estoque das lojas entra automático
 - [ ] Cadastrar bens, dívidas e reserva (proprietário) e registrar a primeira fotografia mensal
 
+## Planejamento estratégico (25/12/2026)
+- [x] `db/11` objetivos e objetivo_acoes (RLS por área; ação herda a área do objetivo; auditoria)
+- [x] Tela Planejamento estratégico: Visão executiva (progresso, prazos, responsáveis, metas intermediárias, alertas de risco, prioridades da semana), Objetivos (indicadores e gráficos por tipo) e Desdobramento (12, 6 e 3 meses com semanas)
+- [x] Indicadores com dados reais: crescimento (metas de faturamento e vendas), redução de despesas (contas lançadas, referência configurável, economia efetiva, oportunidades por categoria), projeto (etapas, cronograma, custos) e reserva (aportes das economias vinculadas)
+- [x] Objetivos e ações de 2027 gravados direto no banco (fora do repositório); resumo no Dashboard da Visão geral
+- [x] Correção: no painel de metas, escolher uma empresa não soma mais a renda pessoal (e vice-versa)
+
 ## Planejamento oficial 2027 (25/12/2026)
 - [x] `db/10` metas por frente: coluna `pessoa` em metas_faturamento (frentes de pessoa guardadas na área Casa) e tabela `faturamento_realizado` para as frentes sem integração (Hub e pessoas)
 - [x] Metas 2027 gravadas direto no banco (os valores ficam só no banco, fora do repositório)

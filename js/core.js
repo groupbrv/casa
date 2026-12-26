@@ -39,6 +39,7 @@ const ICON = {
   vendas: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
   equipe: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>',
   patri: '<path d="M3 21h18M5 21V10l7-6 7 6v11"/><path d="M9 21v-6h6v6"/>',
+  estr: '<path d="M4 21V4"/><path d="M4 4h12l-2 4 2 4H4"/><circle cx="18" cy="18" r="3"/>',
   orc: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h6M7 13h10M7 17h4"/>',
   sim: '<path d="M4 4h16v16H4z"/><path d="M8 8h2M14 8h2M8 12h2M14 12h2M8 16h8"/>',
   alvo: '<path d="M4 20h16"/><path d="M6 16l4-5 3 3 5-7"/><path d="M15 7h3v3"/>',
@@ -153,7 +154,10 @@ async function carregarTudo() {
     let orc = [];
     try { orc = await DB.all('orcamentos', { vivos: true }); S.orcErro = null; }
     catch (e) { S.orcErro = e.message || 'indisponível'; }
-    S.A = { cad, lanc, rec, metas, aportes, mf, mfP, fr, pat, patH, orc };
+    let obj = [], oa = [];
+    try { [obj, oa] = await Promise.all([DB.all('objetivos', { vivos: true }), DB.all('objetivo_acoes', { vivos: true })]); S.objErro = null; }
+    catch (e) { S.objErro = e.message || 'indisponível'; }
+    S.A = { cad, lanc, rec, metas, aportes, mf, mfP, fr, pat, patH, orc, obj, oa };
     S.espacos = espacos.filter(e => e.ativo);
     S.hoje = hojeLocal();
     if (!S.esp || (S.esp !== 'todos' && !S.espacos.some(e => e.id === S.esp))) {
@@ -392,10 +396,10 @@ const NAV = [
   ['vendas', 'Vendas e resultado', 'vendas', 'Comercial'], ['equipe', 'Pagamento da equipe', 'equipe'],
   ['contas', 'Contas e despesas', 'contas', 'Financeiro'], ['apagar', 'Contas a pagar', 'apagar'], ['pagas', 'Contas pagas', 'pagas'],
   ['metas', 'Economias e metas', 'metas', 'Planejamento'], ['faturamento', 'Metas de faturamento', 'alvo'], ['patrimonio', 'Patrimônio e reserva', 'patri'],
-  ['orcamento', 'Orçamento', 'orc'], ['simuladores', 'Simuladores', 'sim'],
+  ['estrategia', 'Planejamento estratégico', 'estr'], ['orcamento', 'Orçamento', 'orc'], ['simuladores', 'Simuladores', 'sim'],
   ['cadastros', 'Cadastros', 'cad', 'Gestão'], ['relatorios', 'Relatórios', 'rel'], ['config', 'Configurações', 'cfg']
 ];
-const ROTAS_GERAIS = ['painel', 'vendas', 'equipe', 'faturamento', 'patrimonio', 'orcamento', 'simuladores', 'relatorios', 'config']; // funcionam na Visão geral
+const ROTAS_GERAIS = ['painel', 'vendas', 'equipe', 'faturamento', 'patrimonio', 'estrategia', 'orcamento', 'simuladores', 'relatorios', 'config']; // funcionam na Visão geral
 const PAGES = {};
 function rota() { const p = (location.hash || '#/painel').slice(2).split('/'); return { pg: PAGES[p[0]] ? p[0] : 'painel', sub: p[1] || '' }; }
 

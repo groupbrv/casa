@@ -178,6 +178,9 @@ document.addEventListener('change', ev => {
   const i = ev.target; if (!i.matches || !i.matches('[data-mp]')) return;
   const f = mpFiltro(); const k = i.dataset.mp;
   if (k === 'n') f.n = +i.value; else f[k] = i.value;
+  // escolher uma empresa mostra só ela; escolher uma pessoa mostra só ela (sem somar frentes de naturezas diferentes)
+  if (k === 'emp') f.pes = i.value === 'todas' ? 'todas' : 'nenhuma';
+  if (k === 'pes') f.emp = i.value === 'todas' ? 'todas' : 'nenhuma';
   render();
 });
 
@@ -226,7 +229,7 @@ function mpAtingimento(sel, IE, IP, IT, P, F) {
   const IG = IT || IE || IP; if (!IG) return '';
   const st = mpStatus(IG); const corG = 'var(--navy)';
   const ritmoAtual = IG.passou && IG.real != null ? IG.real / IG.passou : null;
-  const titulo = IT ? 'Total geral (empresas + renda pessoal)' : IE ? 'Faturamento empresarial' : 'Renda pessoal';
+  const titulo = sel.length === 1 ? sel[0].x.nome + (sel[0].x.tipo === 'pessoa' ? ' · renda pessoal' : ' · empresa') : IT ? 'Total geral (empresas + renda pessoal)' : IE ? 'Faturamento empresarial' : 'Renda pessoal';
   let h = '<div style="display:grid;grid-template-columns:minmax(260px,1.1fr) 2fr;gap:18px;align-items:stretch;margin:14px 0 6px" class="mp-hero">' +
     '<div style="padding:18px;border-radius:14px;background:var(--navy);color:#fff"><div style="opacity:.8;font-size:13px">Atingimento do plano · ' + esc(P.nome) + '</div><div style="font-size:12px;opacity:.65">' + titulo + '</div>' +
     '<div class="num" style="font-size:44px;font-weight:800;line-height:1.1;margin:10px 0 2px">' + mpPct(IG.pct, 1) + '</div><div style="font-size:13px;opacity:.85">' + (IG.real != null ? brl0(IG.real) : 'R$ 0') + ' de ' + brl0(IG.meta || 0) + '</div>' +
