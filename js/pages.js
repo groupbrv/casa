@@ -464,7 +464,7 @@ function formMeta(m) {
 }
 function formAporte(a, metaId, sinal) {
   const novo = !a; a = a || { meta_id: metaId, data: S.hoje }; sinal = a.valor < 0 ? -1 : (sinal || 1);
-  const m = S.metas.find(x => x.id === a.meta_id);
+  const m = S.metas.find(x => x.id === a.meta_id) || (S.A.metas || []).find(x => x.id === a.meta_id);
   abrirModal((novo ? (sinal < 0 ? 'Registrar retirada' : 'Registrar aporte') : 'Editar movimentação') + ' · ' + esc(m ? m.nome : ''), '<form id="fAp"><div class="field"><label>Descrição *</label><input class="inp" id="apD" value="' + esc(a.descricao || '') + '" required maxlength="120" placeholder="' + (sinal < 0 ? 'Ex.: retirada para viagem' : 'Ex.: guardado em novembro') + '"></div>' +
     '<div class="grid2"><div class="field"><label>Valor ' + (sinal < 0 ? 'retirado' : 'aportado') + ' *</label><input class="inp num" id="apV" inputmode="decimal" value="' + valorInput(a.valor ? Math.abs(a.valor) : '') + '" required></div><div class="field"><label>Data</label><input class="inp" id="apDt" type="date" value="' + esc(a.data) + '" required></div></div>' +
     '<div class="field"><label>Observações</label><textarea class="inp" id="apO">' + esc(a.observacoes || '') + '</textarea></div><div class="err" id="apErr"></div>' +
