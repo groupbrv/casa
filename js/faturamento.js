@@ -49,7 +49,9 @@ function fatCelula(p, espId, todos, editavel) {
     '<div class="fat-meta num">' + (v != null ? brl0(v) + porMes : '<span class="fat-vazio">A configurar</span>') + '</div>' +
     '<div class="fat-real">Realizado: ' + (real != null ? '<b class="num">' + brl0(real) + '</b>' + (v ? ' · ' + pct(real, v) + '%' : '') : '<span class="muted">aguardando vendas</span>') + '</div>' +
     (real != null && v ? '<div class="fat-bar"><i style="width:' + Math.min(100, pct(real, v)) + '%"></i></div>' : '') +
-    aviso + (reg && reg.observacoes ? '<div class="fat-obs">' + esc(reg.observacoes) + '</div>' : '') + '</div>';
+    aviso + (reg && reg.observacoes ? '<div class="fat-obs">' + esc(reg.observacoes) + '</div>' : '') +
+    (reg && w2hPreenchido(reg.plano) ? '<div class="fat-obs"><b>5W2H</b> ' + w2hPreenchido(reg.plano) + '/7' + (reg.plano.oque ? ' · ' + esc(reg.plano.oque.slice(0, 80)) : '') + (reg.plano.quem ? ' · resp.: ' + esc(reg.plano.quem) : '') + (reg.plano.quando ? ' · ' + esc(reg.plano.quando) : '') + '</div>'
+      : editavel ? '<div class="fat-dica">Plano 5W2H: a preencher</div>' : '') + '</div>';
 }
 
 PAGES.faturamento = {
@@ -76,13 +78,20 @@ PAGES.faturamento = {
   }
 };
 
+// Plano de ação 5W2H de cada meta: [chave, pergunta, dica]
+const W2H = [['oque', 'O quê? (What)', 'Ação principal para bater a meta'], ['porque', 'Por quê? (Why)', 'Motivo e resultado esperado'], ['onde', 'Onde? (Where)', 'Loja, canal ou local'],
+  ['quando', 'Quando? (When)', 'Prazo ou período'], ['quem', 'Quem? (Who)', 'Responsável'], ['como', 'Como? (How)', 'Passos práticos'], ['quanto', 'Quanto custa? (How much)', 'Investimento previsto']];
+const w2hPreenchido = pl => pl ? W2H.filter(([k]) => pl[k]).length : 0;
 function formMetaFat(h, ini) {
   const reg = FAT.registro(h, ini, S.esp);
   const p = FAT.periodos(+ini.slice(0, 4)).find(x => x.h === h && x.ini === ini);
   if (!p) return;
   abrirModal('Meta de faturamento · ' + esc(p.nome), '<form id="fF"><p class="muted" style="margin:0 0 12px;font-size:13px">' + esc(espNome(S.esp)) + ' · ' + esc(FAT.NIVEIS[h]) + (p.meses > 1 ? ' (' + p.meses + ' meses)' : '') + '. Deixe em branco para voltar a "A configurar".</p>' +
     '<div class="field"><label>Meta de faturamento (R$)</label><input class="inp num" id="fV" inputmode="decimal" value="' + valorInput(reg && reg.valor) + '" placeholder="Em branco"></div>' +
-    '<div class="field"><label>Observações</label><textarea class="inp" id="fO" maxlength="500">' + esc((reg && reg.observacoes) || '') + '</textarea></div><div class="err" id="fErr"></div>' +
+    '<div class="field"><label>Observações</label><textarea class="inp" id="fO" maxlength="500">' + esc((reg && reg.observacoes) || '') + '</textarea></div>' +
+    '<h4 style="margin:14px 0 4px">Plano de ação (5W2H)</h4><p class="muted" style="margin:0 0 8px;font-size:12.5px">Opcional. Preencha o que fizer sentido para esta meta.</p>' +
+    W2H.map(([k, r, d]) => '<div class="field"><label>' + r + '</label>' + (k === 'como' || k === 'porque' || k === 'oque' ? '<textarea class="inp" data-w="' + k + '" maxlength="400" rows="2" placeholder="' + d + '">' + esc(((reg && reg.plano) || {})[k] || '') + '</textarea>' : '<input class="inp" data-w="' + k + '" maxlength="200" placeholder="' + d + '" value="' + esc(((reg && reg.plano) || {})[k] || '') + '">') + '</div>').join('') +
+    '<div class="err" id="fErr"></div>' +
     '<div class="mf"><button type="button" class="btn" data-a="fechar">Cancelar</button><button class="btn pri" id="fS">Salvar</button></div></form>', {
     classe: 'sm', onMount: el => {
       $('#fF', el).onsubmit = async e => {
@@ -92,11 +101,13 @@ function formMetaFat(h, ini) {
         if (txt && !(valor > 0)) return $('#fErr').textContent = 'Informe um valor maior que zero ou deixe em branco.';
         if (valor != null && valor >= 1e8) return $('#fErr').textContent = 'Valor alto demais. Confira o número digitado.';
         const obs = $('#fO').value.trim() || null;
-        if (!reg && valor == null && !obs) { fecharModal(); return; }
+        const pl = {}; $$('[data-w]', el).forEach(i => { const v = i.value.trim(); if (v) pl[i.dataset.w] = v; });
+        const plano = Object.keys(pl).length ? pl : null;
+        if (!reg && valor == null && !obs && !plano) { fecharModal(); return; }
         try {
-          await act(() => reg ? DB.update('metas_faturamento', reg.id, { valor, observacoes: obs })
-            : DB.insert('metas_faturamento', { espaco_id: S.esp, horizonte: h, periodo_inicio: ini, valor, observacoes: obs }),
-          valor == null ? 'Meta apagada: voltou para "A configurar".' : 'Meta salva.', $('#fS'));
+          await act(() => reg ? DB.update('metas_faturamento', reg.id, { valor, observacoes: obs, plano })
+            : DB.insert('metas_faturamento', { espaco_id: S.esp, horizonte: h, periodo_inicio: ini, valor, observacoes: obs, plano }),
+          valor == null ? (plano ? 'Plano salvo; meta ainda a configurar.' : 'Meta apagada: voltou para "A configurar".') : 'Meta salva.', $('#fS'));
           fecharModal();
         } catch (err) { $('#fErr').textContent = err.message; }
       };

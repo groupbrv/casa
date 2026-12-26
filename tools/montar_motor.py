@@ -17,6 +17,13 @@ FORA = {
     'getSettings', 'saveStore', 'checkSheet_', 'testStores', 'saveCost', 'endCost', 'deleteCost', 'saveParams',
     'DONO_PADRAO', 'SESSAO_SEG',
 }
+# Funções do Wilma substituídas por regras do BRV360 aprovadas pelo proprietário (tools/motor_brv360.js)
+import os
+PATCH = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'motor_brv360.js'), encoding='utf-8').read()
+SUBST = set(re.findall(r'^function\s+([A-Za-z0-9_$]+)', PATCH, re.M))
+FORA = FORA | (SUBST - {'calcEmp_'})
+# o cálculo original fica disponível como calcEmpWilma_ para os meses antes da regra por loja
+src = re.sub(r'^function calcEmp_\(', 'function calcEmpWilma_(', src, flags=re.M)
 linhas = src.split('\n')
 blocos, atual = [], []
 for ln in linhas:
@@ -33,7 +40,7 @@ for b in blocos:
         # comentários de documentação logo antes de um bloco removido ficam (inofensivos)
         continue
     mantidos.append('\n'.join(b))
-corpo = '\n'.join(mantidos)
+corpo = '\n'.join(mantidos) + '\n' + PATCH
 # Nenhuma gravação nas propriedades a partir do motor (somente leitura)
 assert 'pereiraneto92' not in corpo, 'e-mail do proprietário não deve ir para o motor'
 versao = re.search(r"const VERSAO = '([^']+)'", src).group(1)
@@ -41,7 +48,7 @@ digest = hashlib.sha256(src.encode()).hexdigest()[:12]
 
 SHIM = r"""/* BRV360 • Motor de cálculo — GERADO por tools/montar_motor.py. Não edite à mão.
    Origem: painel Wilma v%(versao)s (código %(digest)s). Regras de vendas, metas, projeção,
-   ponto de equilíbrio, comissões e folha reaproveitadas sem reescrita. */
+   ponto de equilíbrio e folha reaproveitadas sem reescrita; comissão por loja = tools/motor_brv360.js. */
 const MOTOR = (function () {
   /* ---------- adaptadores dos serviços do Google ---------- */
   const OFF = -3 * 3600e3; // America/Fortaleza, sem horário de verão
@@ -99,11 +106,12 @@ const MOTOR = (function () {
     carregar(dados, props, usuario) { DADOS = dados || {}; PROPS = {}; SUJOS = {}; NOME_USUARIO = usuario || 'BRV360'; Object.keys(props || {}).forEach(k => { PROPS[k] = typeof props[k] === 'string' ? props[k] : JSON.stringify(props[k]); }); __ss = null; __store = null; __tc = {}; __cfg = null; },
     painel(code, comp, agora) { return storePanel_(loja_(code), comp, agora || Date.now()); },
     equipe(comp) { return getFolha(null, comp); },
+    ficha(id) { return getFicha(null, id); },
     // faturamento (regra das lojas) entre dois instantes
     receita(code, s, e) { useStore_(loja_(code)); return kpis_(impAdjust_(data_()), s, e).receita; },
     // ações da tela de equipe (mesmas funções do Wilma); devolvem o que mudou para gravar no BRV360
     acao(nome, args) {
-      const f = { saveFolhaLanc, addFolhaItem, delFolhaItem, fecharFolha, reabrirFolha, marcarPago, saveEquipe, saveFolhaRegras }[nome];
+      const f = { saveFolhaLanc, addFolhaItem, delFolhaItem, fecharFolha, reabrirFolha, marcarPago, saveEquipe, saveFolhaRegras, saveFolhaMetas, saveFicha }[nome];
       if (!f) throw new Error('Ação desconhecida: ' + nome);
       SUJOS = {}; const r = f.apply(null, [null].concat(args || []));
       const mud = {}; Object.keys(SUJOS).forEach(k => { mud[k] = k in PROPS ? JSON.parse(PROPS[k]) : null; }); SUJOS = {};

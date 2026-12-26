@@ -43,6 +43,13 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] Tela Patrimônio e reserva: patrimônio líquido, ativos, dívidas, reserva, meses de segurança, evolução; estoque das lojas entra automático
 - [ ] Cadastrar bens, dívidas e reserva (proprietário) e registrar a primeira fotografia mensal
 
+## Ajustes pedidos em 25/12/2026 (noite)
+- [x] Tudo de "Pagamento da equipe" do Wilma conferido com o Wilma ao vivo (idêntico ao backup): equipe, folhas de nov e dez já estavam; fichas cadastrais importadas (`db/09`, só administradores; dados fora do repositório)
+- [x] Comissão por loja a partir de dez/2026 (`tools/motor_brv360.js`): faturamento mínimo da loja libera a comissão; faixa pela meta individual em cada loja; tabela de faixas por loja. Meses anteriores seguem a regra do Wilma
+- [x] Plano 5W2H opcional em cada meta de faturamento (coluna `plano`), aba Planejamento → Metas de faturamento (abre em 2027)
+- [ ] Definir faturamento mínimo e faixas de cada loja e as metas por loja de dezembro antes de fechar o mês (proprietário)
+- Histórico de eventos do Wilma (46 registros) não foi migrado: é só registro de atividade, segue no Wilma
+
 ## Fase 3 — Planejamento (25/12/2026)
 - [x] `db/08` orçamento por categoria (limite mensal com vigência, categoria obrigatoriamente da mesma área, RLS, auditoria) — aplicado
 - [x] Tela Orçamento: orçado × realizado (pago + em aberto, sem canceladas), alertas de estouro, gastos fora do orçamento, resumo por área na Visão geral
