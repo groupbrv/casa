@@ -140,15 +140,20 @@ async function carregarTudo() {
     ]);
     // Metas de faturamento: carregadas à parte para que o sistema continue funcionando mesmo antes de a tabela existir no banco
     let mf = [];
+    let mfP = [], fr = [];
     try { mf = await DB.all('metas_faturamento', { vivos: true }); S.mfErro = null; }
     catch (e) { S.mfErro = e.message || 'indisponível'; }
+    // metas de renda pessoal (pessoa preenchida) ficam à parte para não somar com as metas das áreas
+    mfP = mf.filter(m => m.pessoa); mf = mf.filter(m => !m.pessoa);
+    try { fr = await DB.all('faturamento_realizado', { vivos: true }); S.frErro = null; }
+    catch (e) { S.frErro = e.message || 'indisponível'; }
     let pat = [], patH = [];
     try { [pat, patH] = await Promise.all([DB.all('patrimonio_itens', { vivos: true }), DB.all('patrimonio_historico')]); S.patErro = null; }
     catch (e) { S.patErro = e.message || 'indisponível'; }
     let orc = [];
     try { orc = await DB.all('orcamentos', { vivos: true }); S.orcErro = null; }
     catch (e) { S.orcErro = e.message || 'indisponível'; }
-    S.A = { cad, lanc, rec, metas, aportes, mf, pat, patH, orc };
+    S.A = { cad, lanc, rec, metas, aportes, mf, mfP, fr, pat, patH, orc };
     S.espacos = espacos.filter(e => e.ativo);
     S.hoje = hojeLocal();
     if (!S.esp || (S.esp !== 'todos' && !S.espacos.some(e => e.id === S.esp))) {

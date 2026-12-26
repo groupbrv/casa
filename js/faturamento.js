@@ -62,7 +62,8 @@ PAGES.faturamento = {
     const nav = '<div class="mesnav"><button data-a="fatAno" data-v="-1" aria-label="Ano anterior">‹</button><span>' + ano + '</span><button data-a="fatAno" data-v="1" aria-label="Próximo ano">›</button></div>';
     const head = pageHead('Metas de faturamento' + (esp ? ' · ' + esp.nome : ''), geral ? 'Soma das metas das áreas · planejamento de 12, 6 e 3 meses' : 'Planejamento de 12, 6 e 3 meses e metas mensais');
     if (S.mfErro) return head + '<div class="tbl-wrap"><div class="empty"><b>A configurar</b>As metas de faturamento ainda não foram ativadas no banco de dados. Assim que a atualização do banco for aplicada, esta tela passa a funcionar.</div></div>';
-    if (esp && esp.slug === 'casa') return head + '<div class="tbl-wrap"><div class="empty"><b>A Casa não tem faturamento</b>Escolha Bravus, Bravinhos ou Hub no menu de áreas para definir metas de faturamento.</div></div>';
+    const painel = typeof metasPainel === 'function' ? metasPainel(ano) : '';
+    if (esp && esp.slug === 'casa') return head + '<div class="filters"><span class="lbl">Ano</span>' + nav + '</div>' + painel + '<div class="tbl-wrap"><div class="empty"><b>A Casa não tem faturamento de empresa</b>A renda pessoal aparece no painel acima. Para as metas detalhadas das empresas, escolha Bravus, Bravinhos ou Hub no menu de áreas.</div></div>';
     const todos = FAT.periodos(ano);
     const editavel = !geral && podeEditar();
     const espId = geral ? null : S.esp;
@@ -71,7 +72,8 @@ PAGES.faturamento = {
     return head +
       '<div class="filters"><span class="lbl">Ano</span>' + nav + '<span class="muted" style="font-size:13px;margin-left:6px">' +
       (definidas ? definidas + ' meta(s) definida(s) em ' + ano + '.' : 'Nenhuma meta definida em ' + ano + '.') +
-      (editavel ? ' Toque em um período para definir a meta.' : geral ? ' Para definir metas, escolha uma área no menu.' : '') + '</span></div>' +
+      (editavel ? ' Toque em um período para definir a meta.' : geral ? ' Para definir metas, escolha uma área no menu.' : '') + '</span></div>' + painel +
+      '<h2 class="fat-h" style="margin-top:8px">Metas detalhadas ' + (geral ? 'das empresas (soma das áreas)' : 'de ' + esc(esp.nome)) + '</h2>' +
       '<div class="fat-info">' + ic('alvo') + '<div><b>Como funciona:</b> a meta de 12 meses se desdobra em 2 semestres, 4 trimestres e 12 meses. Cada nível mostra a soma do nível abaixo e avisa quando ela não bate com a meta de cima. ' +
       'O realizado aparece quando as vendas das lojas estiverem ligadas ao BRV360.</div></div>' +
       sec('12 meses', 'ano', 'g1') + sec('6 meses', 'semestre', 'g2') + sec('3 meses', 'trimestre', 'g4') + sec('Metas mensais', 'mes', 'g6');

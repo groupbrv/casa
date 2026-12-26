@@ -378,3 +378,4 @@ label.chip{cursor:pointer}
 .card .big{font-size:24px;font-weight:700;letter-spacing:-.02em}
 .vd-chart{overflow:hidden}
 .vd-chart .col:nth-last-child(-n+4) .tip{left:auto;right:0;transform:none}
+.modal.lg{width:min(1040px,calc(100vw - 32px))}
