@@ -30,8 +30,9 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] Conferência dos custos fixos (Wilma × contas recorrentes) com troca de fonte pelo administrador
 - [x] Rotina "BRV360 Sincronização" criada no Apps Script do proprietário (só leitura, Sheets API) — código em `sync/`
 - [x] Usuário da vendedora da Bravinhos corrigido na aba Funcionarios do PDV
-- [x] Testes de segurança: 35 de 35 OK em produção (`db/testes_seguranca.sql`)
-- [ ] **Autorizar a rotina no Google** (proprietário): abrir registro em Vendas e resultado → executar `ativar` → Permitir
+- [x] Testes de segurança: 39 de 39 OK em produção (`db/testes_seguranca.sql`, versão de 25/12 com patrimônio e orçamento)
+- [x] Rotina autorizada e ativa: 1ª cópia 25/12 21:07, gatilho automático confirmado (21:12); 16 abas por loja
+- [x] Paridade: números de produção (out–dez, Bravus e Bravinhos, e comissões de dez) idênticos ao cálculo do código do Wilma sobre as planilhas
 - [ ] Conferir custos fixos e trocar a fonte para as contas recorrentes do BRV360 (decisão 2)
 - [ ] Rodar BRV360 e Wilma juntos por 2 semanas e comparar faturamento, equilíbrio, meta diária e comissão
 - [ ] Integrar o pagamento da equipe a Contas (hoje há salário como conta recorrente: decidir para não duplicar)
@@ -41,6 +42,13 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] `db/07` bens, dívidas e fotografia mensal, com RLS por área (aplicado)
 - [x] Tela Patrimônio e reserva: patrimônio líquido, ativos, dívidas, reserva, meses de segurança, evolução; estoque das lojas entra automático
 - [ ] Cadastrar bens, dívidas e reserva (proprietário) e registrar a primeira fotografia mensal
+
+## Fase 3 — Planejamento (25/12/2026)
+- [x] `db/08` orçamento por categoria (limite mensal com vigência, categoria obrigatoriamente da mesma área, RLS, auditoria) — aplicado
+- [x] Tela Orçamento: orçado × realizado (pago + em aberto, sem canceladas), alertas de estouro, gastos fora do orçamento, resumo por área na Visão geral
+- [x] Simuladores (nada é gravado): rentabilidade (pré-preenchido com a projeção real da loja) e quitação de dívidas (maiores juros × menores dívidas)
+- [ ] Definir os limites de orçamento por categoria (proprietário)
+- [ ] Importação de extrato bancário (OFX/CSV) com conciliação — próximo item
 
 ## Regras de cálculo (preservadas do Wilma)
 - Equilíbrio = custos fixos ÷ % de margem de contribuição (margem dos últimos 90 dias).
@@ -57,4 +65,4 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 ## Pendências conhecidas
 - Uma ficha cadastral no Wilma está preenchida com dados de outra pessoa (corrigir antes de migrar as fichas).
 - Tabelas de INSS/IRRF 2026 fixas no código do Wilma: revisar todo ano quando migrar.
-- Realizado das metas de faturamento aparece como "aguardando vendas" até a sincronização existir.
+- Simulador de rentabilidade arredonda margens a 2 casas: equilíbrio pode diferir alguns reais do painel de Vendas.
