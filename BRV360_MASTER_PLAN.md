@@ -48,7 +48,7 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] Tela Orçamento: orçado × realizado (pago + em aberto, sem canceladas), alertas de estouro, gastos fora do orçamento, resumo por área na Visão geral
 - [x] Simuladores (nada é gravado): rentabilidade (pré-preenchido com a projeção real da loja) e quitação de dívidas (maiores juros × menores dívidas)
 - [ ] Definir os limites de orçamento por categoria (proprietário)
-- [ ] Importação de extrato bancário (OFX/CSV) com conciliação — próximo item
+- [ ] Importação de extrato bancário (OFX/CSV) — EM ESPERA por decisão do proprietário (25/12): reavaliar após as 2 semanas em paralelo com o Wilma. Não construir antes disso.
 
 ## Regras de cálculo (preservadas do Wilma)
 - Equilíbrio = custos fixos ÷ % de margem de contribuição (margem dos últimos 90 dias).
