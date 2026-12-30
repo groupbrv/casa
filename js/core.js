@@ -399,7 +399,7 @@ const NAV = [
   ['estrategia', 'Planejamento estratégico', 'estr'], ['orcamento', 'Orçamento', 'orc'], ['simuladores', 'Simuladores', 'sim'],
   ['cadastros', 'Cadastros', 'cad', 'Gestão'], ['relatorios', 'Relatórios', 'rel'], ['config', 'Configurações', 'cfg']
 ];
-const ROTAS_GERAIS = ['painel', 'vendas', 'equipe', 'faturamento', 'patrimonio', 'estrategia', 'orcamento', 'simuladores', 'relatorios', 'config']; // funcionam na Visão geral
+const ROTAS_GERAIS = ['painel', 'vendas', 'equipe', 'faturamento', 'patrimonio', 'metas', 'estrategia', 'orcamento', 'simuladores', 'relatorios', 'config']; // funcionam na Visão geral
 const PAGES = {};
 function rota() { const p = (location.hash || '#/painel').slice(2).split('/'); return { pg: PAGES[p[0]] ? p[0] : 'painel', sub: p[1] || '' }; }
 

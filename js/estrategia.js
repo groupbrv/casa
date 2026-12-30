@@ -3,7 +3,7 @@
    prioridades semanais. Dados: objetivos e objetivo_acoes (banco); indicadores a partir de
    metas de faturamento/vendas (MP), contas (lancamentos) e economias (metas + aportes). */
 const EST = {
-  ABAS: [['exec', 'Visão executiva'], ['obj', 'Objetivos'], ['plano', 'Desdobramento']],
+  ABAS: [['plano', 'Plano de ação'], ['rotina', 'Rotina e dicas']],
   STATUS: { a_fazer: 'A fazer', andamento: 'Em andamento', concluida: 'Concluída', bloqueada: 'Bloqueada' },
   PRIOR: { alta: 'Alta', media: 'Média', baixa: 'Baixa' },
   TIPO: { faturamento: 'Crescimento financeiro', despesas: 'Redução de despesas', projeto: 'Projeto', reserva: 'Reserva financeira', outro: 'Outro' },
@@ -121,18 +121,45 @@ function estCalc(o) {
 const estStatusTxt = { ok: 'No prazo', at: 'Atenção', risco: 'Em risco', ag: 'Aguardando início', fim: 'Concluído' };
 
 /* ---------- página ---------- */
+function estCabecalho(rotaBase, titulo, sub, abas, aba, acoes) {
+  const ano = EST.ano();
+  const head = pageHead(titulo, sub.replace('{ano}', ano), acoes || '');
+  const nav = '<div class="filters"><span class="lbl">Ano</span><div class="mesnav"><button data-a="estAno" data-v="-1" aria-label="Ano anterior">‹</button><span>' + ano + '</span><button data-a="estAno" data-v="1" aria-label="Próximo ano">›</button></div><span class="muted" style="font-size:12.5px">Indicadores recalculados automaticamente com vendas, contas, metas e aportes.</span></div>';
+  const tabs = '<div class="tabs">' + abas.map(([k, t]) => '<a href="#/' + rotaBase + (k ? '/' + k : '') + '" class="' + (k === aba ? 'on' : '') + '">' + t + '</a>').join('') + '</div>';
+  return { head, nav, tabs, ano };
+}
 PAGES.estrategia = {
   html() {
-    const ano = EST.ano(); const aba = EST.ABAS.some(a => a[0] === rota().sub) ? rota().sub : 'exec';
-    const head = pageHead('Planejamento estratégico', 'Objetivos de ' + ano + ', indicadores com dados reais e desdobramento em ações', podeEditar() ? '<button class="btn sm" data-a="estNovaAcao">+ Ação</button><button class="btn sm pri" data-a="estNovoObj">+ Objetivo</button>' : '');
+    const aba = EST.ABAS.some(a => a[0] === rota().sub) ? rota().sub : 'plano';
+    const { head, nav, tabs, ano } = estCabecalho('estrategia', 'Planejamento estratégico', 'Plano de ação de {ano}: o que fazer em cada mês e semana para atingir os objetivos', EST.ABAS, aba,
+      podeEditar() ? '<button class="btn sm" data-a="estNovaAcao">+ Ação</button><button class="btn sm pri" data-a="estNovoObj">+ Objetivo</button>' : '');
     if (S.objErro) return head + '<div class="tbl-wrap"><div class="empty"><b>A configurar</b>O planejamento estratégico ainda não foi ativado no banco de dados.</div></div>';
-    const nav = '<div class="filters"><span class="lbl">Ano</span><div class="mesnav"><button data-a="estAno" data-v="-1" aria-label="Ano anterior">‹</button><span>' + ano + '</span><button data-a="estAno" data-v="1" aria-label="Próximo ano">›</button></div><span class="muted" style="font-size:12.5px">Indicadores recalculados automaticamente com vendas, contas, metas e aportes.</span></div>';
-    const tabs = '<div class="tabs">' + EST.ABAS.map(([k, t]) => '<a href="#/estrategia/' + k + '" class="' + (k === aba ? 'on' : '') + '">' + t + '</a>').join('') + '</div>';
     const objs = EST.objs(ano);
     if (!objs.length) return head + nav + tabs + '<div class="tbl-wrap"><div class="empty"><b>Nenhum objetivo em ' + ano + '</b>' + (podeEditar() ? 'Use "+ Objetivo" para cadastrar.' : '') + '</div></div>';
     const calc = objs.map(o => ({ o, k: estCalc(o) }));
-    return head + nav + tabs + (aba === 'obj' ? estObjetivos(calc) : aba === 'plano' ? estPlano(calc, ano) : estExecutiva(calc, ano));
+    const aviso = '<div class="muted" style="font-size:12.5px;margin:-4px 0 12px">Os números e gráficos dos objetivos ficam em <a href="#/metas">Economias e metas → Objetivos ' + ano + '</a>.</div>';
+    return head + nav + tabs + aviso + (aba === 'rotina' ? estRotina(calc, ano) : estPlano(calc, ano));
   }
+};
+// Economias e metas: objetivos (números e visuais) + economias existentes
+const EST_ABAS_METAS = [['', 'Objetivos {ano}'], ['indicadores', 'Indicadores'], ['economias', 'Economias'], ['arquivadas', 'Arquivadas']];
+const estMetasOrig = PAGES.metas.html;
+PAGES.metas.html = function (sub) {
+  const aba = sub === 'indicadores' || sub === 'economias' || sub === 'arquivadas' ? sub : '';
+  const ano = EST.ano(); const abas = EST_ABAS_METAS.map(([k, t]) => [k, t.replace('{ano}', ano)]);
+  const tabsHtml = '<div class="tabs">' + abas.map(([k, t]) => '<a href="#/metas' + (k ? '/' + k : '') + '" class="' + (k === aba ? 'on' : '') + '">' + t + '</a>').join('') + '</div>';
+  if (aba === 'economias' || aba === 'arquivadas') {
+    if (S.esp === 'todos') return pageHead('Economias e metas', 'Visão geral') + tabsHtml + '<div class="tbl-wrap"><div class="empty"><b>Escolha uma área</b>As economias são de cada área: escolha Casa, Bravus, Bravinhos ou Hub no menu de áreas.</div></div>';
+    const h = estMetasOrig.call(this, aba === 'arquivadas' ? 'arquivadas' : '');
+    return h.replace(/<div class="tabs"><a href="#\/metas"[\s\S]*?<\/div>/, tabsHtml);
+  }
+  const { head, nav } = estCabecalho('metas', 'Economias e metas', 'Objetivos de {ano}: progresso, metas intermediárias, alertas e indicadores com dados reais', abas, aba,
+    podeEditar() ? '<button class="btn sm pri" data-a="estNovoObj">+ Objetivo</button>' : '');
+  if (S.objErro) return head + tabsHtml + '<div class="tbl-wrap"><div class="empty"><b>A configurar</b>Os objetivos ainda não foram ativados no banco de dados.</div></div>';
+  const objs = EST.objs(ano);
+  if (!objs.length) return head + nav + tabsHtml + '<div class="tbl-wrap"><div class="empty"><b>Nenhum objetivo em ' + ano + '</b>' + (podeEditar() ? 'Use "+ Objetivo" para cadastrar.' : '') + '</div></div>';
+  const calc = objs.map(o => ({ o, k: estCalc(o) }));
+  return head + nav + tabsHtml + (aba === 'indicadores' ? estObjetivos(calc) : estExecutiva(calc, ano));
 };
 function estCard(o, k, compacto) {
   const cor = EST.COR[o.tipo]; const d = EST.diasAte(o.prazo);
@@ -142,7 +169,7 @@ function estCard(o, k, compacto) {
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:12.5px"><div><span class="muted">Prazo</span><br><b>' + (o.prazo ? ddmmaa(o.prazo) : '—') + '</b>' + (d != null && d >= 0 ? ' <span class="muted">(' + d + ' dias)</span>' : '') + '</div><div><span class="muted">Responsável</span><br><b>' + esc(o.responsavel || '—') + '</b></div>' +
     '<div style="grid-column:1/-1"><span class="muted">Próxima meta intermediária</span><br><b>' + (k.proxMarco ? esc(k.proxMarco.nome) + (k.proxMarco.meta != null && o.tipo !== 'despesas' ? '' : '') : '—') + '</b></div></div>' +
     (k.alertas.length ? '<div style="margin-top:10px">' + k.alertas.slice(0, compacto ? 2 : 4).map(a => '<div style="font-size:12.5px;color:var(--crit);display:flex;gap:6px"><span aria-hidden="true">⚠</span><span>' + esc(a) + '</span></div>').join('') + '</div>' : '') +
-    (compacto ? '' : '<div style="margin-top:12px;display:flex;gap:8px"><a class="btn sm" href="#/estrategia/obj" data-a="estFoco" data-id="' + o.id + '">Detalhes</a>' + (podeEditar() && o.tipo === 'reserva' && (o.config && o.config.metas_economia || [])[0] ? '<button class="btn sm good" data-a="estAporte" data-meta="' + o.config.metas_economia[0] + '" data-s="1">+ Registrar valor guardado</button>' : '') + (podeEditar() ? '<button class="btn sm ghost" data-a="estEditObj" data-id="' + o.id + '">Editar</button>' : '') + '</div>') + '</div>';
+    (compacto ? '' : '<div style="margin-top:12px;display:flex;gap:8px"><a class="btn sm" href="#/metas/indicadores" data-a="estFoco" data-id="' + o.id + '">Detalhes</a>' + (podeEditar() && o.tipo === 'reserva' && (o.config && o.config.metas_economia || [])[0] ? '<button class="btn sm good" data-a="estAporte" data-meta="' + o.config.metas_economia[0] + '" data-s="1">+ Registrar valor guardado</button>' : '') + (podeEditar() ? '<button class="btn sm ghost" data-a="estEditObj" data-id="' + o.id + '">Editar</button>' : '') + '</div>') + '</div>';
 }
 function estSemanaDe(d) { return Math.min(5, Math.ceil(+d.slice(8, 10) / 7)); }
 function estPrioridades(calc, mk, semana) {
@@ -173,7 +200,7 @@ function estExecutiva(calc, ano) {
     '<div style="display:flex;flex-wrap:wrap;gap:6px">' + ['ok', 'at', 'risco', 'ag', 'fim'].filter(k => n(k)).map(k => estChip(k, n(k) + ' ' + estStatusTxt[k].toLowerCase())).join('') + '</div></div>' +
     '<div class="card" style="margin:0"><h3>Alertas de risco</h3>' + (alertas.length ? alertas.slice(0, 8).map(x => '<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span style="color:var(--crit)" aria-hidden="true">⚠</span><span><b>' + esc(x.c.o.titulo) + ':</b> ' + esc(x.a) + '</span></div>').join('') : '<div class="muted" style="font-size:13px">Nenhum alerta no momento.</div>') + '</div></div>' +
     '<div class="cards">' + calc.map(c => estCard(c.o, c.k)).join('') + '</div>' + estRoteiro(calc, ano) +
-    '<div class="card" style="margin-top:16px"><h3>Prioridades · ' + mesTitulo(mk) + (EST.mesAtual() === mk ? ', semana ' + sem : '') + '<a class="r" href="#/estrategia/plano" style="font-size:12.5px">ver desdobramento</a></h3>' + (prio.length ? prio.map(a => estAcaoLinha(a, calc, true)).join('') : '<div class="muted">Nenhuma ação pendente para este período.</div>') + '</div>';
+    '<div class="card" style="margin-top:16px"><h3>Prioridades · ' + mesTitulo(mk) + (EST.mesAtual() === mk ? ', semana ' + sem : '') + '<a class="r" href="#/estrategia" style="font-size:12.5px">ver plano de ação</a></h3>' + (prio.length ? prio.map(a => estAcaoLinha(a, calc, true)).join('') : '<div class="muted">Nenhuma ação pendente para este período.</div>') + '</div>';
 }
 
 /* ---------- objetivos (detalhe com gráficos) ---------- */
@@ -256,9 +283,9 @@ function estPlano(calc, ano) {
 }
 
 /* ---------- edição ---------- */
-function estAcaoForm(a, objId) {
+function estAcaoForm(a, objId, preset) {
   const ano = EST.ano(); const objs = EST.objs(ano); const novo = !a;
-  a = a || { objetivo_id: objId || (objs[0] || {}).id, competencia: (EST.mesAtual() < ano + '-01' ? ano + '-01' : EST.mesAtual()) + '-01', prioridade: 'media', status: 'a_fazer', responsavel: (S.perfil && S.perfil.nome || '').split(' ')[0] };
+  a = a || Object.assign({ objetivo_id: objId || (objs[0] || {}).id, competencia: (EST.mesAtual() < ano + '-01' ? ano + '-01' : EST.mesAtual()) + '-01', prioridade: 'media', status: 'a_fazer', responsavel: (S.perfil && S.perfil.nome || '').split(' ')[0] }, preset || {});
   const sel = (id, ops, v) => '<select class="inp" id="' + id + '">' + ops.map(([k, t]) => '<option value="' + k + '"' + (String(v ?? '') === String(k) ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>';
   abrirModal(novo ? 'Nova ação' : 'Editar ação', '<form id="fEa"><div class="field"><label>Ação *</label><input class="inp" id="eaT" maxlength="160" required value="' + esc(a.titulo || '') + '"></div>' +
     '<div class="grid2"><div class="field"><label>Objetivo</label>' + sel('eaO', objs.map(o => [o.id, o.titulo]), a.objetivo_id) + '</div><div class="field"><label>Etapa (opcional)</label><input class="inp" id="eaE" maxlength="80" value="' + esc(a.etapa || '') + '"></div>' +
@@ -315,6 +342,7 @@ Object.assign(ACTIONS, {
   estAno: el => { S.ui.estAno = EST.ano() + (+el.dataset.v); render(); },
   estHz: el => { S.ui.estHz = el.dataset.v; render(); },
   estNovaAcao: () => estAcaoForm(null),
+  estSugerir: el => estAcaoForm(null, el.dataset.obj, { titulo: el.dataset.t, prioridade: el.dataset.pr || 'media', etapa: el.dataset.etapa || null }),
   estNovoObj: () => estObjForm(null),
   estEditAcao: el => { const a = (S.A.oa || []).find(x => x.id === el.dataset.id); if (a) estAcaoForm(a); },
   estEditObj: el => { const o = (S.A.obj || []).find(x => x.id === el.dataset.id); if (o) estObjForm(o); },
@@ -393,4 +421,52 @@ function estRoteiro(calc, ano) {
   return '<div class="card" style="margin-top:16px"><h3 style="margin-bottom:2px">Roteiro de ' + ano + '</h3><div class="muted" style="font-size:12.5px;margin-bottom:8px">◆ metas intermediárias (cheio = atingida) · barra fina = progresso · traço escuro = prazo final' + (hoje != null ? ' · linha pontilhada = hoje' : '') + '. Passe o mouse para ver os valores.</div>' +
     '<div style="display:grid;grid-template-columns:190px 1fr 60px;gap:12px;font-size:11px" class="muted"><span></span><div style="display:grid;grid-template-columns:repeat(12,1fr)">' + meses.map(m => '<span style="text-align:center">' + mesLabel(m).slice(0, 3) + '</span>').join('') + '</div><span></span></div>' +
     '<div style="position:relative">' + calc.map(linha).join('') + (hoje != null ? '<div style="position:absolute;top:0;bottom:0;left:calc(202px + (100% - 274px) * ' + (hoje / 100).toFixed(4) + ');border-left:2px dotted #9aa6b8;pointer-events:none"></div>' : '') + '</div></div>';
+}
+
+
+/* ---------- Rotina e dicas: método de acompanhamento e ideias de ações (com números reais) ---------- */
+function estRotina(calc, ano) {
+  const mesBase = EST.mesAtual() < ano + '-01' ? ano + '-01' : EST.mesAtual();
+  const doMes = (S.A.oa || []).filter(a => calc.some(c => c.o.id === a.objetivo_id) && a.competencia.slice(0, 7) === mesBase);
+  const atrasadas = (S.A.oa || []).filter(a => calc.some(c => c.o.id === a.objetivo_id) && a.status !== 'concluida' && a.prazo && a.prazo < S.hoje).length;
+  const semResp = (S.A.oa || []).filter(a => calc.some(c => c.o.id === a.objetivo_id) && !a.responsavel).length;
+  const saude = '<div class="kpis">' + kp('', 'Ações de ' + mesTitulo(mesBase), String(doMes.length), doMes.filter(a => a.status === 'concluida').length + ' concluída(s)') + kp(atrasadas ? 'crit' : 'good', 'Ações atrasadas', String(atrasadas), atrasadas ? 'replaneje ou quebre em partes menores' : 'nenhuma') +
+    kp(semResp ? 'warn' : 'good', 'Ações sem responsável', String(semResp), semResp ? 'toda ação precisa de um dono' : 'todas com dono') + kp('', 'Objetivos em risco', String(calc.filter(c => c.k.status === 'risco').length), 'defina 1 ação corretiva para cada') + '</div>';
+  const passo = (n, t, quando, itens) => '<div class="card c4" style="border-top:3px solid var(--navy)"><div class="muted" style="font-size:12px">' + quando + '</div><h3 style="margin:2px 0 8px">' + n + '. ' + t + '</h3><ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6">' + itens.map(i => '<li>' + i + '</li>').join('') + '</ul></div>';
+  const rotina = '<h2 class="fat-h" style="margin-top:6px">Rotina recomendada</h2><div class="cards">' +
+    passo(1, 'Prioridades da semana', 'Toda segunda-feira · 15 minutos', ['Abra o <b>Plano de ação → 3 meses</b> e veja a semana atual.', 'Escolha no máximo <b>3 ações</b> para a semana (as de prioridade alta primeiro).', 'Na sexta, marque o que foi concluído e passe o resto para a semana seguinte.']) +
+    passo(2, 'Fechamento do mês', 'Primeira semana do mês · 30 minutos', ['Lance o realizado do <b>Hub</b> e da <b>renda pessoal</b> em Metas de faturamento.', 'Registre o <b>valor guardado</b> na reserva.', 'Confira as contas do mês e veja os alertas em <b>Economias e metas → Objetivos</b>.', 'Para cada objetivo em atenção ou em risco, crie <b>1 ação corretiva</b>.']) +
+    passo(3, 'Revisão trimestral', 'Março, junho, setembro e dezembro · 1 hora', ['Compare o realizado com as <b>metas intermediárias</b> do roteiro.', 'Ajuste o plano dos próximos 3 meses: o que manter, cortar ou acelerar.', 'Reveja as metas por fonte se alguma estiver muito acima ou abaixo.']) + '</div>' +
+    '<div class="card" style="margin-top:12px"><h3>Como escrever uma boa ação</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:13px">' +
+    [['Começa com um verbo', '"Negociar o contrato de internet", e não "Internet".'], ['Cabe em uma semana', 'Se for maior, quebre em etapas (pesquisar, decidir, executar).'], ['Tem dono e prazo', 'Um responsável e uma data. Sem isso, ninguém faz.'], ['Mexe no número', 'Pergunte: que indicador essa ação move? Se nenhum, talvez não seja prioridade.']].map(([t, d]) => '<div style="padding:10px;border:1px solid var(--line);border-radius:10px"><b>' + t + '</b><div class="muted">' + d + '</div></div>').join('') + '</div></div>';
+  // ideias por objetivo, com números reais
+  const btn = (o, t, pr, etapa) => podeEditar() ? '<button class="btn xs" data-a="estSugerir" data-obj="' + o.id + '" data-t="' + esc(t) + '" data-pr="' + (pr || 'media') + '"' + (etapa ? ' data-etapa="' + esc(etapa) + '"' : '') + '>+ Adicionar ao plano</button>' : '';
+  const ideia = (o, t, porque, pr, etapa) => '<div style="display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><div style="min-width:0"><div style="font-size:13.5px">' + esc(t) + '</div>' + (porque ? '<div class="muted" style="font-size:12px">' + porque + '</div>' : '') + '</div>' + btn(o, t, pr, etapa) + '</div>';
+  const blocos = calc.map(({ o, k }) => {
+    const cor = EST.COR[o.tipo]; let l = [];
+    if (o.tipo === 'faturamento') {
+      const F = typeof MP !== 'undefined' ? MP.frentes() : [];
+      F.forEach(f => { const m = MP.metaMes(f, ano + '-01'); if (m) l.push([f.nome + ': acompanhar a meta semanal de ' + brl0(m / 4.3), 'Meta mensal de ' + brl0(m) + ' ÷ 4,3 semanas. Olhar toda segunda no painel de metas.', 'alta']); });
+      l.push(['Bravinhos: campanha de volta às aulas (janeiro e fevereiro)', 'Período forte para moda infantil; ajuda a frente de menor faturamento a ganhar tração.', 'alta']);
+      l.push(['Bravus: reativar clientes que não compram há mais de 90 dias (WhatsApp)', 'Cliente que já comprou custa menos para trazer de volta do que um novo.', 'media']);
+      l.push(['Hub: prospectar 5 empresas por mês para locação de salas', 'A meta de ' + brl0(MP.metaMes(F.find(f => f.k === 'hub') || F[0], ano + '-01') || 0) + '/mês depende de ocupação recorrente; contratos mensais dão previsibilidade.', 'media']);
+    } else if (o.tipo === 'despesas') {
+      (k.oport || []).filter(x => x.nome !== 'Sem categoria').slice(0, 3).forEach(x => l.push(['Revisar ' + x.nome + ' (média de ' + brl0(x.v) + '/mês): meta de corte de ' + brl0(x.corte), 'Uma das maiores categorias de contas' + (x.var > 0.05 ? ', e subiu ' + estPct(x.var) + ' em relação à referência.' : '.'), 'alta']));
+      l.push(['Listar todas as assinaturas e serviços recorrentes e cancelar os que não usa', 'Cortes pequenos e permanentes somam rápido na economia do ano.', 'media']);
+      l.push(['Pedir 3 orçamentos antes de renovar qualquer contrato', 'Concorrência na renovação costuma reduzir o preço.', 'baixa']);
+      if (k.ref == null) l.unshift(['Definir o valor de referência das contas mensais', 'Sem referência, o sistema não consegue medir os 20% de redução.', 'alta']);
+    } else if (o.tipo === 'reserva') {
+      const nec = k.aporteNec || 0;
+      l.push(['Programar transferência automática de ' + brl0(nec) + ' no dia em que o dinheiro entra', 'É o aporte necessário por mês para chegar a ' + brl0(+o.valor_meta) + ' em dezembro. Guardar primeiro, gastar depois.', 'alta']);
+      l.push(['Deixar a reserva em uma conta separada, com resgate fácil e rendimento diário', 'Separada da conta do dia a dia, ela não é gasta sem querer.', 'alta']);
+      l.push(['Direcionar para a reserva toda economia obtida no objetivo de despesas', 'Os dois objetivos se reforçam: o que deixa de ser gasto vira reserva.', 'media']);
+    } else {
+      l.push(['Montar uma tabela comparativa dos pontos: aluguel, m², fluxo de pessoas, estacionamento e concorrência', 'Facilita escolher com números, e não só pela impressão da visita.', 'alta', '1. Pesquisa de localização']);
+      l.push(['Calcular quanto a loja precisa vender a mais por mês para pagar o novo aluguel', 'Use a margem de contribuição da tela Vendas: aumento de custo fixo ÷ margem = venda extra necessária.', 'alta', '2. Viabilidade']);
+      l.push(['Negociar carência de aluguel durante a reforma', 'Reduz o investimento inicial enquanto a loja ainda não vende no novo ponto.', 'media', '4. Contrato']);
+      l.push(['Separar um capital de giro de pelo menos 2 meses de custos fixos para a mudança', 'As vendas costumam cair nas primeiras semanas em um endereço novo.', 'media', '3. Orçamento e investimento']);
+    }
+    return '<div class="card c6" style="border-top:3px solid ' + cor + '"><h3 style="margin-bottom:4px">' + esc(o.titulo) + '</h3><div class="muted" style="font-size:12px;margin-bottom:4px">' + estChip(k.status, estStatusTxt[k.status]) + ' · progresso ' + estPct(k.progresso) + '</div>' + l.map(x => ideia(o, x[0], x[1], x[2], x[3])).join('') + '</div>';
+  }).join('');
+  return saude + rotina + '<h2 class="fat-h" style="margin-top:16px">Ideias de ações por objetivo</h2><p class="muted" style="font-size:12.5px;margin-top:-4px">Sugestões para começar, com base nos números atuais. Adicione ao plano as que fizerem sentido e ajuste mês, semana e responsável.</p><div class="cards">' + blocos + '</div>';
 }

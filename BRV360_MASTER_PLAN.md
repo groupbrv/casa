@@ -50,6 +50,7 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] Objetivos e ações de 2027 gravados direto no banco (fora do repositório); resumo no Dashboard da Visão geral
 - [x] Correção: no painel de metas, escolher uma empresa não soma mais a renda pessoal (e vice-versa)
 - [x] Reserva começa do zero em 2027 (economia própria) com registro manual do valor guardado no próprio objetivo
+- [x] Reorganização (30/12): objetivos com números e visuais em Economias e metas (abas Objetivos, Indicadores, Economias, Arquivadas); Planejamento estratégico fica com o plano de ação (12/6/3 meses e semanas) e a aba Rotina e dicas (rotina semanal/mensal/trimestral e ideias de ações com números reais, adicionáveis ao plano)
 - [x] Aviso automático de nova versão (30/12): abas abertas há dias passam a oferecer "Atualizar agora"
 - [x] Visão executiva visual (30/12): anel de progresso, curva plano × realizado por objetivo e roteiro do ano com metas intermediárias, prazos e marca de hoje
 
