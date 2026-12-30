@@ -497,3 +497,32 @@ async function boot() {
   });
 }
 document.addEventListener('DOMContentLoaded', boot);
+
+/* ===================== Aviso de nova versão =====================
+   O sistema é uma página única: uma aba aberta há dias continua com o código antigo.
+   A cada 5 minutos e sempre que a aba volta a ficar visível, compara a versão carregada
+   com a publicada e oferece atualizar. */
+(function () {
+  const versaoDe = txt => { const m = String(txt).match(/core\.js\?v=(\d+)/); return m ? +m[1] : null; };
+  const atual = versaoDe([...document.scripts].map(s => s.src).join(' '));
+  let avisado = false;
+  async function checar() {
+    if (avisado || atual == null || document.hidden) return;
+    try {
+      const h = await fetch('index.html?nv=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '');
+      const nova = versaoDe(h);
+      if (nova && nova > atual) {
+        avisado = true;
+        const b = document.createElement('div');
+        b.setAttribute('role', 'status');
+        b.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9998;background:#1B2A4A;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;gap:12px;align-items:center;font-size:14px;max-width:calc(100vw - 24px)';
+        b.innerHTML = '<span>Há uma nova versão do BRV360.</span><button style="background:#fff;color:#1B2A4A;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer">Atualizar agora</button>';
+        b.querySelector('button').onclick = () => { location.replace(location.pathname + '?v=' + nova + location.hash); };
+        document.body.appendChild(b);
+      }
+    } catch (e) { /* sem conexão: tenta de novo depois */ }
+  }
+  setInterval(checar, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checar(); });
+  setTimeout(checar, 15000);
+})();
