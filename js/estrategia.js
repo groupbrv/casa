@@ -345,7 +345,7 @@ function estAnel(p, cor, tam) {
   const t = tam || 92, r = t / 2 - 8, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p || 0));
   return '<svg width="' + t + '" height="' + t + '" viewBox="0 0 ' + t + ' ' + t + '" role="img" aria-label="Progresso ' + estPct(p) + '" style="flex:none">' +
     '<circle cx="' + t / 2 + '" cy="' + t / 2 + '" r="' + r + '" fill="none" stroke="var(--chart-track)" stroke-width="9"/>' +
-    '<circle cx="' + t / 2 + '" cy="' + t / 2 + '" r="' + r + '" fill="none" stroke="' + cor + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * v).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + t / 2 + ' ' + t / 2 + ')"/>' +
+    (v <= 0 ? '' : '<circle cx="' + t / 2 + '" cy="' + t / 2 + '" r="' + r + '" fill="none" stroke="' + cor + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * v).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + t / 2 + ' ' + t / 2 + ')"/>') +
     '<text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" font-size="' + (t / 4.6).toFixed(0) + '" font-weight="800" fill="var(--navy)">' + (p == null ? '—' : estPct(p)) + '</text></svg>';
 }
 // série mensal do objetivo: plano (meta acumulada/alvo/trajetória) × realizado
