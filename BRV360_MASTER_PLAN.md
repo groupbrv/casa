@@ -49,6 +49,8 @@ Backups: banco do BRV360 → repositório privado `groupbrv/casa-backup` (todo d
 - [x] Indicadores com dados reais: crescimento (metas de faturamento e vendas), redução de despesas (contas lançadas, referência configurável, economia efetiva, oportunidades por categoria), projeto (etapas, cronograma, custos) e reserva (aportes das economias vinculadas)
 - [x] Objetivos e ações de 2027 gravados direto no banco (fora do repositório); resumo no Dashboard da Visão geral
 - [x] Correção: no painel de metas, escolher uma empresa não soma mais a renda pessoal (e vice-versa)
+- [x] Reserva começa do zero em 2027 (economia própria) com registro manual do valor guardado no próprio objetivo
+- [x] Visão executiva visual (30/12): anel de progresso, curva plano × realizado por objetivo e roteiro do ano com metas intermediárias, prazos e marca de hoje
 
 ## Planejamento oficial 2027 (25/12/2026)
 - [x] `db/10` metas por frente: coluna `pessoa` em metas_faturamento (frentes de pessoa guardadas na área Casa) e tabela `faturamento_realizado` para as frentes sem integração (Hub e pessoas)

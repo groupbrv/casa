@@ -137,8 +137,8 @@ PAGES.estrategia = {
 function estCard(o, k, compacto) {
   const cor = EST.COR[o.tipo]; const d = EST.diasAte(o.prazo);
   return '<div class="card' + (compacto ? '' : ' c6') + '" style="border-top:4px solid ' + cor + '"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><div class="muted" style="font-size:12px">' + esc(EST.TIPO[o.tipo] || '') + '</div><h3 style="margin:2px 0 0">' + esc(o.titulo) + '</h3></div>' + estChip(k.status, estStatusTxt[k.status]) + '</div>' +
-    '<div style="display:flex;align-items:baseline;gap:8px;margin:12px 0 6px"><span class="num" style="font-size:28px;font-weight:800">' + estPct(k.progresso) + '</span><span class="muted" style="font-size:13px">' + esc(k.txtAtual) + ' de ' + esc(k.txtAlvo) + '</span></div>' + estBarra(k.progresso, cor, 10) +
-    '<div class="muted" style="font-size:12.5px;margin-top:6px">' + esc(k.sub || '') + '</div>' +
+    (compacto ? '<div style="display:flex;align-items:baseline;gap:8px;margin:12px 0 6px"><span class="num" style="font-size:28px;font-weight:800">' + estPct(k.progresso) + '</span><span class="muted" style="font-size:13px">' + esc(k.txtAtual) + ' de ' + esc(k.txtAlvo) + '</span></div>' + estBarra(k.progresso, cor, 10) + '<div class="muted" style="font-size:12.5px;margin-top:6px">' + esc(k.sub || '') + '</div>'
+      : '<div style="display:flex;align-items:center;gap:16px;margin:12px 0 4px">' + estAnel(k.progresso, cor) + '<div style="min-width:0"><div class="num" style="font-size:22px;font-weight:800;line-height:1.15">' + esc(k.txtAtual) + '</div><div class="muted" style="font-size:13px">de ' + esc(k.txtAlvo) + '</div><div style="font-size:12.5px;margin-top:4px">' + esc(k.sub || '') + '</div></div></div>' + estCurva(o, k, cor)) +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:12.5px"><div><span class="muted">Prazo</span><br><b>' + (o.prazo ? ddmmaa(o.prazo) : '—') + '</b>' + (d != null && d >= 0 ? ' <span class="muted">(' + d + ' dias)</span>' : '') + '</div><div><span class="muted">Responsável</span><br><b>' + esc(o.responsavel || '—') + '</b></div>' +
     '<div style="grid-column:1/-1"><span class="muted">Próxima meta intermediária</span><br><b>' + (k.proxMarco ? esc(k.proxMarco.nome) + (k.proxMarco.meta != null && o.tipo !== 'despesas' ? '' : '') : '—') + '</b></div></div>' +
     (k.alertas.length ? '<div style="margin-top:10px">' + k.alertas.slice(0, compacto ? 2 : 4).map(a => '<div style="font-size:12.5px;color:var(--crit);display:flex;gap:6px"><span aria-hidden="true">⚠</span><span>' + esc(a) + '</span></div>').join('') + '</div>' : '') +
@@ -172,7 +172,7 @@ function estExecutiva(calc, ano) {
     '<div style="margin-bottom:12px;background:rgba(255,255,255,.12);border-radius:6px;height:10px;position:relative;overflow:hidden"><i style="position:absolute;left:0;top:0;bottom:0;width:' + (geral * 100).toFixed(1) + '%;background:#fff;border-radius:6px"></i></div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:6px">' + ['ok', 'at', 'risco', 'ag', 'fim'].filter(k => n(k)).map(k => estChip(k, n(k) + ' ' + estStatusTxt[k].toLowerCase())).join('') + '</div></div>' +
     '<div class="card" style="margin:0"><h3>Alertas de risco</h3>' + (alertas.length ? alertas.slice(0, 8).map(x => '<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span style="color:var(--crit)" aria-hidden="true">⚠</span><span><b>' + esc(x.c.o.titulo) + ':</b> ' + esc(x.a) + '</span></div>').join('') : '<div class="muted" style="font-size:13px">Nenhum alerta no momento.</div>') + '</div></div>' +
-    '<div class="cards">' + calc.map(c => estCard(c.o, c.k)).join('') + '</div>' +
+    '<div class="cards">' + calc.map(c => estCard(c.o, c.k)).join('') + '</div>' + estRoteiro(calc, ano) +
     '<div class="card" style="margin-top:16px"><h3>Prioridades · ' + mesTitulo(mk) + (EST.mesAtual() === mk ? ', semana ' + sem : '') + '<a class="r" href="#/estrategia/plano" style="font-size:12.5px">ver desdobramento</a></h3>' + (prio.length ? prio.map(a => estAcaoLinha(a, calc, true)).join('') : '<div class="muted">Nenhuma ação pendente para este período.</div>') + '</div>';
 }
 
@@ -339,3 +339,58 @@ function estResumoDash() {
 }
 const estPainelHtml = PAGES.painel.html;
 PAGES.painel.html = function () { const h = estPainelHtml.apply(this, arguments); return S.esp === 'todos' ? h + estResumoDash() : h; };
+
+/* ---------- visuais da visão executiva: anel, curva plano × realizado e roteiro do ano ---------- */
+function estAnel(p, cor, tam) {
+  const t = tam || 92, r = t / 2 - 8, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p || 0));
+  return '<svg width="' + t + '" height="' + t + '" viewBox="0 0 ' + t + ' ' + t + '" role="img" aria-label="Progresso ' + estPct(p) + '" style="flex:none">' +
+    '<circle cx="' + t / 2 + '" cy="' + t / 2 + '" r="' + r + '" fill="none" stroke="var(--chart-track)" stroke-width="9"/>' +
+    '<circle cx="' + t / 2 + '" cy="' + t / 2 + '" r="' + r + '" fill="none" stroke="' + cor + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * v).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + t / 2 + ' ' + t / 2 + ')"/>' +
+    '<text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" font-size="' + (t / 4.6).toFixed(0) + '" font-weight="800" fill="var(--navy)">' + (p == null ? '—' : estPct(p)) + '</text></svg>';
+}
+// série mensal do objetivo: plano (meta acumulada/alvo/trajetória) × realizado
+function estSerie(o, k) {
+  const meses = EST.meses(o.ano), atual = EST.mesAtual();
+  if (o.tipo === 'faturamento') {
+    const F = MP.frentes(); let ap = 0, ar = 0; const plan = [], real = [];
+    meses.forEach(mk => { ap += soma(F.map(f => MP.metaMes(f, mk) || 0)); plan.push(ap);
+      if (mk <= atual) { ar += soma(F.map(f => MP.realMes(f, mk) || 0)); real.push(ar); } else real.push(null); });
+    return { plan, real, rotPlan: 'meta acumulada', rotReal: 'realizado acumulado', fmt: brl0 };
+  }
+  if (o.tipo === 'despesas') return { plan: k.meses.map(m => m.alvo), real: k.meses.map(m => m.real), rotPlan: 'alvo do mês', rotReal: 'contas do mês', fmt: brl0 };
+  if (o.tipo === 'reserva') return { plan: k.meses.map(m => m.esperado), real: k.meses.map(m => m.mk <= atual ? m.saldo : null), rotPlan: 'trajetória', rotReal: 'saldo guardado', fmt: brl0 };
+  const ac = EST.acoes(o.id); let a = 0; const plan = meses.map(mk => (a += ac.filter(x => x.competencia.slice(0, 7) === mk).length));
+  const feitas = ac.filter(x => x.status === 'concluida').length;
+  return { plan, real: meses.map(mk => mk === atual ? feitas : null), rotPlan: 'ações previstas (acum.)', rotReal: 'concluídas', fmt: v => Math.round(v) + ' ações' };
+}
+function estCurva(o, k, cor) {
+  const s = estSerie(o, k); const W = 300, H = 74, pad = 4;
+  const vals = s.plan.concat(s.real).filter(v => v != null); if (!vals.length) return '';
+  const max = Math.max(1, ...vals) * 1.05, x = i => pad + i * (W - 2 * pad) / 11, y = v => H - pad - v / max * (H - 2 * pad);
+  const linha = (arr, extra) => { const pts = arr.map((v, i) => v == null ? null : x(i).toFixed(1) + ',' + y(v).toFixed(1)).filter(Boolean); return pts.length > 1 ? '<polyline points="' + pts.join(' ') + '" fill="none" ' + extra + '/>' : ''; };
+  const iHoje = EST.meses(o.ano).indexOf(EST.mesAtual());
+  const ultReal = s.real.map((v, i) => [v, i]).filter(p => p[0] != null).pop();
+  const tip = s.rotPlan + ' em dez: ' + s.fmt(s.plan[11] || 0) + (ultReal ? ' · ' + s.rotReal + ' (' + mesLabel(EST.meses(o.ano)[ultReal[1]]) + '): ' + s.fmt(ultReal[0]) : ' · ainda sem realizado');
+  return '<div data-tip="' + esc(tip) + '" style="margin-top:10px"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(tip) + '">' +
+    '<line x1="' + pad + '" x2="' + (W - pad) + '" y1="' + (H - pad) + '" y2="' + (H - pad) + '" stroke="var(--line)"/>' +
+    (iHoje >= 0 ? '<line x1="' + x(iHoje) + '" x2="' + x(iHoje) + '" y1="0" y2="' + H + '" stroke="#9aa6b8" stroke-dasharray="2 3"/>' : '') +
+    linha(s.plan, 'stroke="var(--navy)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".55"') + linha(s.real, 'stroke="' + cor + '" stroke-width="2.5" stroke-linejoin="round"') +
+    (ultReal ? '<circle cx="' + x(ultReal[1]) + '" cy="' + y(ultReal[0]) + '" r="3.5" fill="' + cor + '" stroke="#fff" stroke-width="1.5"/>' : '') + '</svg>' +
+    '<div style="display:flex;justify-content:space-between;font-size:11px" class="muted"><span>jan</span><span><i style="display:inline-block;width:12px;border-top:2px dashed var(--navy);opacity:.6;vertical-align:middle"></i> ' + s.rotPlan + ' &nbsp; <i style="display:inline-block;width:12px;border-top:2.5px solid ' + cor + ';vertical-align:middle"></i> ' + s.rotReal + '</span><span>dez</span></div></div>';
+}
+function estRoteiro(calc, ano) {
+  const meses = EST.meses(ano); const pos = d => { const m = +d.slice(5, 7) - 1, dia = +d.slice(8, 10); return Math.max(0, Math.min(100, (m + (dia - 1) / 30) / 12 * 100)); };
+  const hoje = S.hoje.slice(0, 4) === String(ano) ? pos(S.hoje) : S.hoje < ano + '-01-01' ? null : 100;
+  const linha = ({ o, k }) => { const cor = EST.COR[o.tipo];
+    const marcos = (k.marcos || []).filter(m => m.fim && m.fim.slice(0, 4) <= String(ano + 1)).map(m => { const fim = estAddDias(m.fim, -1); if (fim.slice(0, 4) !== String(ano)) return '';
+      const feito = m.feito || (m.real != null && m.meta != null && (o.tipo === 'despesas' ? m.real <= m.meta : m.real >= m.meta));
+      const tip = m.nome + ' · até ' + ddmmaa(fim) + (m.meta != null ? ' · meta ' + brl0(m.meta) : '') + (m.real != null ? ' · real ' + brl0(m.real) : '') + (feito ? ' · atingida' : '');
+      return '<span data-tip="' + esc(tip) + '" style="position:absolute;left:calc(' + pos(fim) + '% - 7px);top:3px;width:14px;height:14px;transform:rotate(45deg);border-radius:3px;background:' + (feito ? cor : '#fff') + ';border:2.5px solid ' + cor + '"></span>'; }).join('');
+    const prazo = o.prazo && o.prazo.slice(0, 4) === String(ano) ? '<span data-tip="' + esc('Prazo final: ' + ddmmaa(o.prazo)) + '" style="position:absolute;left:calc(' + pos(o.prazo) + '% - 1px);top:-2px;height:24px;border-left:3px solid var(--navy)"></span>' : '';
+    return '<div style="display:grid;grid-template-columns:190px 1fr 60px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><div style="font-size:13px"><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:' + cor + ';margin-right:6px"></i><b>' + esc(o.titulo) + '</b></div>' +
+      '<div style="position:relative;height:20px"><div style="position:absolute;left:0;right:0;top:9px;height:2px;background:var(--line)"></div><div style="position:absolute;left:0;top:7px;height:6px;border-radius:3px;background:' + cor + ';opacity:.35;width:' + Math.min(100, (k.progresso || 0) * 100) + '%"></div>' + marcos + prazo + '</div>' +
+      '<div class="num" style="text-align:right;font-weight:700;font-size:13px">' + estPct(k.progresso) + '</div></div>'; };
+  return '<div class="card" style="margin-top:16px"><h3 style="margin-bottom:2px">Roteiro de ' + ano + '</h3><div class="muted" style="font-size:12.5px;margin-bottom:8px">◆ metas intermediárias (cheio = atingida) · barra fina = progresso · traço escuro = prazo final' + (hoje != null ? ' · linha pontilhada = hoje' : '') + '. Passe o mouse para ver os valores.</div>' +
+    '<div style="display:grid;grid-template-columns:190px 1fr 60px;gap:12px;font-size:11px" class="muted"><span></span><div style="display:grid;grid-template-columns:repeat(12,1fr)">' + meses.map(m => '<span style="text-align:center">' + mesLabel(m).slice(0, 3) + '</span>').join('') + '</div><span></span></div>' +
+    '<div style="position:relative">' + calc.map(linha).join('') + (hoje != null ? '<div style="position:absolute;top:0;bottom:0;left:calc(202px + (100% - 274px) * ' + (hoje / 100).toFixed(4) + ');border-left:2px dotted #9aa6b8;pointer-events:none"></div>' : '') + '</div></div>';
+}
